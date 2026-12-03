@@ -84,9 +84,15 @@ function houseRecords(slotCount) {
 
 // ---------- Views ----------
 function setView(view) {
+  if (state.view === 'note' && view !== 'note') {
+    scene.endCloseup();
+    $('lightbox').hidden = true;
+  }
   state.view = view;
   const sheetOpen = view === 'picker' || view === 'editor';
   $('scrim').hidden = !(sheetOpen || view === 'note');
+  // While reading a note the tree stays in view (the camera is close up on the ornament).
+  $('scrim').classList.toggle('clear', view === 'note');
   $('sheet').hidden = !sheetOpen;
   $('pickerView').hidden = view !== 'picker';
   $('editorView').hidden = view !== 'editor';
@@ -94,7 +100,7 @@ function setView(view) {
   const placing = view === 'place';
   $('placeBar').hidden = !placing;
   $('placeHint').hidden = !placing;
-  $('bar').hidden = placing;
+  $('bar').hidden = placing || view === 'note';
   $('zoomBtn').hidden = placing;
   $('cityBtn').hidden = placing;
   if (view === 'editor') preview.start();
@@ -285,6 +291,12 @@ function buildBrushControls() {
 
 // ---------- Placement ----------
 function startPlacing() {
+  if (!$('fromInput').value.trim()) {
+    $('editorError').textContent = 'Add your name so people know who hung it.';
+    $('editorError').hidden = false;
+    $('fromInput').focus();
+    return;
+  }
   if (state.kind === 'globe' && !state.photo) {
     $('editorError').textContent = 'Choose a photo for your snow globe.';
     $('editorError').hidden = false;
@@ -365,8 +377,15 @@ async function confirmPlacement() {
 }
 
 // ---------- Notes ----------
-async function openNote(record) {
+// Tapping an ornament flies the camera to it, then opens its note.
+function onOrnamentTap(record) {
+  scene.focusOrnament(record);
   if (record.house) return;
+  clearTimeout(onOrnamentTap.timer);
+  onOrnamentTap.timer = setTimeout(() => openNote(record), 450);
+}
+
+async function openNote(record) {
   state.noteRecord = record;
   const mine = record.id === state.mine;
   $('noteMeta').textContent = `${KIND_LABEL[record.kind]} · hung ${formatDate(record.created_at)}${mine ? ' · yours' : ''}`;
@@ -375,7 +394,17 @@ async function openNote(record) {
   $('noteText').hidden = !record.note;
   $('reportBtn').hidden = mine;
   $('noteThumb').removeAttribute('src');
+  // Photos and paintings: show the picture itself, large, with tap to enlarge.
+  const hasPicture = Boolean(record.image_url);
+  $('notePhoto').hidden = !hasPicture;
+  $('notePhoto').classList.toggle('round', record.kind === 'bauble');
+  $('noteThumb').hidden = hasPicture;
+  if (hasPicture) {
+    $('notePhotoImg').src = record.image_url;
+    $('notePhotoImg').alt = record.kind === 'globe' ? 'The photo in this snow globe' : 'The painting on this bauble';
+  }
   setView('note');
+  if (hasPicture) return;
   const src = await thumbs.snapshot(record.kind, record.spec || {}, record.image_url, 280, record.image_url || record.kind === 'name' ? 600 : 120);
   if (state.noteRecord === record) $('noteThumb').src = src;
 }
@@ -417,7 +446,7 @@ async function main() {
     quality,
     city,
     year: CONFIG.year,
-    onOrnamentTap: openNote,
+    onOrnamentTap,
     onSlotTap: () => {}
   });
   preview = new OrnamentPreview($('previewCanvas'), { year: CONFIG.year });
@@ -433,7 +462,7 @@ async function main() {
   $('hangBtn').addEventListener('click', () => {
     const mineObj = state.mine && scene.records.get(state.mine);
     if (mineObj) {
-      scene.faceSlot(scene.slots[mineObj.userData.record.slot], { zoom: 0.6 });
+      scene.focusOrnament(mineObj.userData.record);
       return;
     }
     openPicker();
@@ -467,6 +496,13 @@ async function main() {
   });
   $('placeConfirm').addEventListener('click', confirmPlacement);
   $('noteClose').addEventListener('click', () => setView('tree'));
+  $('notePhoto').addEventListener('click', () => {
+    $('lightboxImg').src = $('notePhotoImg').src;
+    $('lightboxImg').alt = $('notePhotoImg').alt;
+    $('lightbox').hidden = false;
+    $('lightboxClose').focus();
+  });
+  $('lightbox').addEventListener('click', () => ($('lightbox').hidden = true));
   $('reportBtn').addEventListener('click', reportNote);
   const showCity = () => {
     const label = VIEWS.find(([id]) => id === city)[1];
@@ -481,12 +517,15 @@ async function main() {
     showCity();
     try { localStorage.setItem('mydes-tree-view', city); } catch (e) { /* not saved; fine */ }
   });
-  $('zoomBtn').addEventListener('click', () => scene.setZoom(scene.zoomTarget > 0.5 ? 0 : 0.7));
+  $('zoomBtn').addEventListener('click', () => scene.endCloseup({ restore: false }) || scene.setZoom(scene.zoomTarget > 0.5 ? 0 : 0.7));
   setInterval(() => {
     $('zoomBtn').querySelector('span').textContent = scene.zoomTarget > 0.5 ? 'See the whole tree' : 'Get closer';
   }, 250);
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.view !== 'tree') closeOverlays();
+    if (e.key !== 'Escape') return;
+    if (!$('lightbox').hidden) $('lightbox').hidden = true;
+    else if (state.view !== 'tree') closeOverlays();
+    else scene.endCloseup();
   });
 
   // Load the shared tree.

@@ -104,3 +104,8 @@ create policy "Anyone can upload an ornament image"
 --   Hide:    update public.ornaments set hidden = true where id = '<id>';
 --   Restore: update public.ornaments set hidden = false, report_count = 0 where id = '<id>';
 --   Review:  select id, kind, from_name, note, report_count, hidden from public.ornaments where report_count > 0;
+
+-- Added later (migration "require_from_name"): new ornaments must carry a name.
+-- NOT VALID keeps the older ornaments without a name as they are.
+--   alter table public.ornaments add constraint ornaments_from_name_required
+--     check (from_name is not null and char_length(btrim(from_name)) > 0) not valid;
