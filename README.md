@@ -26,6 +26,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
+| `admin.html`, `js/admin.js`, `supabase/admin.sql` | PIN-protected list of every ornament, with hide, delete and CSV download |
 
 ## Backend
 
@@ -36,7 +37,7 @@ Supabase project `mydes-tree` (ref `grjwmcjbyfbdjndjqpsw`, Singapore).
 - `ornament-images` bucket: public; images only; 1 MB per file.
 - At most 30 new ornaments per minute across the whole site.
 
-The anon key in `js/config.js` is public by design; the security rules above limit what it can do. Moderation queries are at the end of `supabase/schema.sql`.
+The anon key in `js/config.js` is public by design; the security rules above limit what it can do. To review ornaments, open `https://bymydes.com/admin.html` and enter the PIN. The PIN is stored only as a hash in the database; after 10 wrong PINs in 15 minutes the page refuses all attempts until the window passes. A forgotten PIN can be reset with the query at the end of `supabase/admin.sql`.
 
 Note: free Supabase projects pause after 7 days without activity. Upgrade the project, or visit the site at least weekly, to keep it running.
 
