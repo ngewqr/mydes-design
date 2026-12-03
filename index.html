@@ -15,22 +15,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
 <link rel="preload" href="assets/fonts/Urbanist-Medium.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=202612031505">
+<link rel="stylesheet" href="css/style.css?v=202612031528">
 <script type="importmap">
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-    "/js/admin.js": "/js/admin.js?v=202612031505",
-    "/js/app.js": "/js/app.js?v=202612031505",
-    "/js/config.js": "/js/config.js?v=202612031505",
-    "/js/ornaments.js": "/js/ornaments.js?v=202612031505",
-    "/js/paint.js": "/js/paint.js?v=202612031505",
-    "/js/preview.js": "/js/preview.js?v=202612031505",
-    "/js/room.js": "/js/room.js?v=202612031505",
-    "/js/scene.js": "/js/scene.js?v=202612031505",
-    "/js/store.js": "/js/store.js?v=202612031505",
-    "/js/tree.js": "/js/tree.js?v=202612031505"
+    "/js/admin.js": "/js/admin.js?v=202612031528",
+    "/js/app.js": "/js/app.js?v=202612031528",
+    "/js/config.js": "/js/config.js?v=202612031528",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612031528",
+    "/js/paint.js": "/js/paint.js?v=202612031528",
+    "/js/preview.js": "/js/preview.js?v=202612031528",
+    "/js/room.js": "/js/room.js?v=202612031528",
+    "/js/scene.js": "/js/scene.js?v=202612031528",
+    "/js/store.js": "/js/store.js?v=202612031528",
+    "/js/tree.js": "/js/tree.js?v=202612031528"
   }
 }
 </script>
@@ -126,6 +126,7 @@
           </label>
           <input id="photoInput" type="file" accept="image/*" hidden>
           <p class="muted small">It is cropped to a square and shown inside the glass.</p>
+          <p class="notice small">Everyone who visits the tree can see your photo. Only use a photo you are happy to share, and ask before using someone else's.</p>
         </div>
       </div>
 
@@ -151,7 +152,7 @@
 
   <section id="noteCard" class="card" role="dialog" aria-modal="true" aria-labelledby="noteFrom" hidden>
     <button id="notePhoto" class="note-photo" type="button" aria-label="See the picture full size" hidden>
-      <img id="notePhotoImg" alt="">
+      <canvas id="notePhotoCanvas" class="no-save" width="336" height="336" role="img" aria-label=""></canvas>
       <span class="note-photo-hint">Tap to enlarge</span>
     </button>
     <img id="noteThumb" class="note-thumb" alt="">
@@ -167,7 +168,7 @@
   </section>
 
   <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Picture full size" hidden>
-    <img id="lightboxImg" alt="">
+    <canvas id="lightboxCanvas" class="no-save" width="512" height="512" role="img" aria-label=""></canvas>
     <button id="lightboxClose" class="icon-btn lg" type="button" aria-label="Close">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
@@ -177,6 +178,6 @@
   <div id="loading" class="loading"><img class="logo" src="assets/mydes-logo.png" width="635" height="200" alt="MYDES"><p>Lighting the tree</p></div>
   <noscript><p class="noscript">This tree needs JavaScript and WebGL to show.</p></noscript>
 </main>
-<script type="module" src="js/app.js?v=202612031505"></script>
+<script type="module" src="js/app.js?v=202612031528"></script>
 </body>
 </html>

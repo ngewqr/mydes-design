@@ -182,12 +182,15 @@ legend { padding: 0; margin-bottom: 12px; font-size: 14px; color: var(--mute); }
 #noteCard { top: auto; bottom: calc(var(--safe-b) + 16px); transform: translateX(-50%); max-height: calc(100% - 140px); overflow-y: auto; }
 .scrim.clear { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .note-photo { position: relative; padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: var(--card); cursor: zoom-in; }
-.note-photo img { display: block; width: 168px; height: 168px; object-fit: cover; }
-.note-photo.round, .note-photo.round img { border-radius: 50%; }
+.note-photo canvas { display: block; width: 168px; height: 168px; }
+.note-photo.round, .note-photo.round canvas { border-radius: 50%; }
 .note-photo-hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: rgba(15, 21, 38, 0.72); font-size: 12px; white-space: nowrap; }
 .lightbox { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(6, 9, 18, 0.92); animation: fade 0.2s ease; }
 .lightbox[hidden] { display: none; }
-.lightbox img { max-width: 100%; max-height: 100%; border-radius: 16px; object-fit: contain; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+.lightbox canvas { width: min(100%, 80vh, 640px); height: auto; aspect-ratio: 1; border-radius: 16px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6); }
+/* Pictures are drawn on a canvas and these block the long-press and drag menus, so there is no one-tap "Save image". */
+.no-save { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.notice { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(217, 180, 94, 0.12); color: var(--ink); }
 .lightbox .icon-btn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 16px); right: 16px; }
 .note {
   margin: 0; width: 100%; padding: 16px; border-radius: 18px; background: var(--card);

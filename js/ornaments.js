@@ -254,23 +254,54 @@ function buildShape(group, spec) {
     case 'gingerbread': {
       hook(group, 0.03);
       ribbonLoop(group, -0.03, '#A8262E');
-      const geo = new THREE.ExtrudeGeometry(gingerbreadShape(), { ...extrudeOpts, depth: 0.035 });
-      geo.center();
+      const depth = 0.035;
+      const geo = new THREE.ExtrudeGeometry(gingerbreadShape(), { ...extrudeOpts, depth });
+      geo.translate(0, 0, -depth / 2); // keep the shape's own coordinates, so the face lands on the head
       const body = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ color: new THREE.Color(color), roughness: 0.75 }));
-      body.position.y = top - 0.14;
+      body.position.y = top - 0.145;
       group.add(body);
-      const icing = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-      const dot = new THREE.SphereGeometry(0.009, 16, 12);
-      const z = 0.03;
-      for (const [x, y] of [[-0.018, 0.07], [0.018, 0.07], [0, 0.005], [0, -0.03]]) {
-        const d = new THREE.Mesh(dot, icing);
+      // Piped icing: flat, thin lines and small dots sitting on the cookie's front face.
+      const z = depth / 2 + extrudeOpts.bevelThickness;
+      const icing = new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.45 });
+      const pipe = (pts, r = 0.0026) => {
+        const curve = new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, z)), false, 'catmullrom', 0.2);
+        body.add(new THREE.Mesh(new THREE.TubeGeometry(curve, pts.length * 12, r, 8, false), icing));
+      };
+      const blob = (x, y, r, mat) => {
+        const d = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat);
+        d.scale.z = 0.45;
         d.position.set(x, y, z);
         body.add(d);
+      };
+      // Face: head centre is (0, 0.09), radius 0.054.
+      blob(-0.017, 0.101, 0.0055, icing);
+      blob(0.017, 0.101, 0.0055, icing);
+      const smile = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = Math.PI * (1.18 + 0.64 * (i / 8));
+        smile.push([Math.cos(a) * 0.02, 0.088 + Math.sin(a) * 0.016]);
       }
-      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 10, 24, Math.PI), icing);
-      smile.rotation.z = Math.PI;
-      smile.position.set(0, 0.052, z);
-      body.add(smile);
+      pipe(smile);
+      // Three candy buttons down the middle.
+      const candy = [0xc42a33, 0x2f8a52, 0xc42a33].map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.25, clearcoat: 0.8 }));
+      [0.02, -0.008, -0.036].forEach((y, i) => blob(0, y, 0.0065, candy[i]));
+      // Squiggles across the wrists and ankles.
+      const zig = (x0, y0, x1, y1, n, amp) => {
+        const pts = [];
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const nx = -(y1 - y0) / len;
+        const ny = (x1 - x0) / len;
+        for (let i = 0; i <= n; i++) {
+          const t = i / n;
+          const o = i % 2 ? amp : -amp;
+          pts.push([x0 + (x1 - x0) * t + nx * o, y0 + (y1 - y0) * t + ny * o]);
+        }
+        pipe(pts, 0.0022);
+      };
+      zig(-0.088, 0.03, -0.083, -0.016, 6, 0.005);
+      zig(0.088, 0.03, 0.083, -0.016, 6, 0.005);
+      zig(-0.062, -0.106, -0.017, -0.098, 6, 0.004);
+      zig(0.017, -0.098, 0.062, -0.106, 6, 0.004);
       break;
     }
     case 'cane': {
