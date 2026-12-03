@@ -328,18 +328,20 @@ export function buildOrnament(kind, spec = {}, { image = null, year = new Date()
   const group = new THREE.Group();
   const applyImage = (material) => {
     if (!image) return;
+    const tint = material.isMeshBasicMaterial ? 0xe6e6e6 : 0xffffff;
     if (typeof image === 'string') {
       loadTexture(image).then((t) => {
         if (!t) return;
         material.map = t;
-        material.color.set(0xffffff);
+        material.color.set(tint);
         material.needsUpdate = true;
       });
     } else {
       const t = new THREE.CanvasTexture(image);
       t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 16;
       material.map = t;
-      material.color.set(0xffffff);
+      material.color.set(tint);
       material.needsUpdate = true;
       group.userData.liveTexture = t;
     }
@@ -359,33 +361,39 @@ export function buildOrnament(kind, spec = {}, { image = null, year = new Date()
     ribbonLoop(group, -0.012, '#A8262E');
     cap(group, -0.045, spec.cap);
     const cy = -0.055 - R_BALL;
-    const photoMat = new THREE.MeshStandardMaterial({ color: 0x2a3e78, roughness: 0.7, side: THREE.DoubleSide });
-    const photo = new THREE.Mesh(new THREE.CircleGeometry(0.085, 64), photoMat);
-    photo.position.set(0, cy + 0.005, 0);
+    // The photo is unlit, so it shows its true colours in the dim room instead of turning muddy,
+    // and it nearly fills the globe so it reads from a distance. Slightly below full brightness so
+    // white areas do not glow.
+    const photoMat = new THREE.MeshBasicMaterial({ color: 0x2a3e78, side: THREE.DoubleSide, toneMapped: false });
+    const photo = new THREE.Mesh(new THREE.CircleGeometry(0.092, 64), photoMat);
+    photo.position.set(0, cy + 0.01, 0.004);
+    photo.userData.photo = true;
     group.add(photo);
     applyImage(photoMat);
     const snow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.098, 48, 16, 0, Math.PI * 2, Math.PI * 0.68, Math.PI * 0.32),
+      new THREE.SphereGeometry(0.098, 48, 16, 0, Math.PI * 2, Math.PI * 0.8, Math.PI * 0.2),
       new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.9 })
     );
     snow.position.y = cy;
     group.add(snow);
     const flakes = [];
-    for (let i = 0; i < 40; i++) {
-      const v = new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * 0.09);
+    for (let i = 0; i < 18; i++) {
+      const v = new THREE.Vector3().randomDirection().multiplyScalar(0.03 + Math.random() * 0.07);
       flakes.push(v.add(new THREE.Vector3(0, cy, 0)));
     }
-    const flakeMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.008, transparent: true, opacity: 0.9 });
+    const flakeMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.006, transparent: true, opacity: 0.75 });
     group.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(flakes), flakeMat));
     const glass = new THREE.Mesh(
       new THREE.SphereGeometry(R_BALL, 64, 40),
+      // Clear glass: a faint shell with crisp highlights, not a milky film over the photo.
       new THREE.MeshPhysicalMaterial({
-        color: 0xdfeaf2,
+        color: 0xffffff,
         metalness: 0,
-        roughness: 0.04,
+        roughness: 0.02,
         transparent: true,
-        opacity: 0.22,
-        clearcoat: 1,
+        opacity: 0.07,
+        clearcoat: 0.6,
+        envMapIntensity: 0.6,
         depthWrite: false
       })
     );

@@ -217,7 +217,14 @@ export class TreeScene {
     if (this.records.has(record.id)) return;
     const slot = this.slots[record.slot];
     if (!slot) return;
-    const obj = buildOrnament(record.kind, record.spec || {}, { image: record.image_url, year: this.year });
+    let obj = buildOrnament(record.kind, record.spec || {}, { image: record.image_url, year: this.year });
+    if (record.kind === 'globe') {
+      // Snow globes hang a size up so the photo inside reads from a distance.
+      const inner = obj;
+      inner.scale.setScalar(1.25);
+      obj = new THREE.Group();
+      obj.add(inner);
+    }
     this.place(obj, slot);
     obj.userData.record = record;
     // Points (snow-globe flakes) and lines (hanging threads) are hit-tested with a 1-unit margin,
