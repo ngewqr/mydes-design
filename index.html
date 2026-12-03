@@ -138,6 +138,10 @@
   </section>
 
   <section id="noteCard" class="card" role="dialog" aria-modal="true" aria-labelledby="noteFrom" hidden>
+    <button id="notePhoto" class="note-photo" type="button" aria-label="See the picture full size" hidden>
+      <img id="notePhotoImg" alt="">
+      <span class="note-photo-hint">Tap to enlarge</span>
+    </button>
     <img id="noteThumb" class="note-thumb" alt="">
     <p id="noteMeta" class="muted small"></p>
     <h2 id="noteFrom" class="display"></h2>
@@ -149,6 +153,13 @@
       <button id="noteClose" class="btn primary grow" type="button">Back to the tree</button>
     </div>
   </section>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Picture full size" hidden>
+    <img id="lightboxImg" alt="">
+    <button id="lightboxClose" class="icon-btn lg" type="button" aria-label="Close">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="loading" class="loading"><img class="logo" src="assets/mydes-logo.png" width="635" height="200" alt="MYDES"><p>Lighting the tree</p></div>

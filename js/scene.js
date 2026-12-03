@@ -102,6 +102,10 @@ export class TreeScene {
     this.yaw = 0.35;
     this.yawVelocity = 0;
     this.yawTween = null;
+    this.closeup = 0; // 0..1, eases toward closeupTarget
+    this.closeupTarget = 0;
+    this.closeSlot = null;
+    this.zoomBeforeCloseup = 0;
 
     // The post-processing chain renders off-screen, which skips the canvas's own antialiasing.
     // A multisampled target restores smooth edges on needles and ornaments.
@@ -156,10 +160,44 @@ export class TreeScene {
     this.focusY += (this.focusYTarget - this.focusY) * k;
     const far = this.fitDistance();
     const near = Math.max(3.2, far * 0.38);
-    const dist = THREE.MathUtils.lerp(far, near, this.zoom);
+    this.closeup += (this.closeupTarget - this.closeup) * k;
+    let dist = THREE.MathUtils.lerp(far, near, this.zoom);
     const ty = THREE.MathUtils.lerp(3.05, this.focusY, this.zoom);
-    this.camera.position.set(0, ty + 0.35 + 0.4 * (1 - this.zoom), dist);
-    this.camera.lookAt(0, ty, 0);
+    let camY = ty + 0.35 + 0.4 * (1 - this.zoom);
+    let lookY = ty;
+    if (this.closeSlot && this.closeup > 0.001) {
+      // Close-up: stop just in front of the ornament, and aim a little below it so it sits in the
+      // upper part of the screen, clear of the note card.
+      const p = this.closeSlot.position;
+      const c = this.closeup;
+      const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      // Far enough that the ornament fills about half the screen width on a phone, or 40% of the height on desktop.
+      const d = THREE.MathUtils.clamp(Math.max(1.2, 0.8 / this.camera.aspect), 1.2, 2.0);
+      const bodyY = p.y - 0.3; // ornaments hang below their branch tip
+      dist = THREE.MathUtils.lerp(dist, Math.hypot(p.x, p.z) + d, c);
+      camY = THREE.MathUtils.lerp(camY, bodyY + 0.05, c);
+      // Aim below the ornament so it sits in the upper third, clear of the note card.
+      lookY = THREE.MathUtils.lerp(lookY, bodyY - 0.42 * d * tan, c);
+    }
+    this.camera.position.set(0, camY, dist);
+    this.camera.lookAt(0, lookY, 0);
+  }
+
+  // Flies the camera up close to an ornament.
+  focusOrnament(record) {
+    const slot = this.slots[record.slot];
+    if (!slot) return;
+    if (this.closeupTarget === 0) this.zoomBeforeCloseup = this.zoomTarget;
+    this.closeSlot = slot;
+    this.closeupTarget = 1;
+    this.faceSlot(slot, { zoom: 1 });
+  }
+
+  // Leaves the close-up. restore=true goes back to the zoom level from before it.
+  endCloseup({ restore = true } = {}) {
+    if (this.closeupTarget === 0) return;
+    this.closeupTarget = 0;
+    if (restore) this.setZoom(this.zoomBeforeCloseup);
   }
 
   // Turns the tree so the given slot faces the camera.
@@ -182,6 +220,11 @@ export class TreeScene {
     const obj = buildOrnament(record.kind, record.spec || {}, { image: record.image_url, year: this.year });
     this.place(obj, slot);
     obj.userData.record = record;
+    // Points (snow-globe flakes) and lines (hanging threads) are hit-tested with a 1-unit margin,
+    // which made them catch taps meant for other ornaments. Only solid parts take taps.
+    obj.traverse((o) => {
+      if (o.isPoints || o.isLine) o.raycast = () => {};
+    });
     obj.userData.phase = Math.random() * Math.PI * 2;
     if (animate) {
       obj.userData.born = this.clock.elapsedTime;
@@ -295,12 +338,14 @@ export class TreeScene {
       const dy = e.clientY - prev.y;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 2 && pinch) {
+        this.endCloseup({ restore: false });
         const [a, b] = [...pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         this.setZoom(pinch.z + (d - pinch.d) / 300);
         return;
       }
       if (start) start.moved += Math.abs(dx) + Math.abs(dy);
+      if (start && start.moved > 8) this.endCloseup({ restore: false });
       this.yaw += dx * 0.008;
       this.yawVelocity = dx * 0.008;
       if (this.zoom > 0.25) {
@@ -321,6 +366,7 @@ export class TreeScene {
       'wheel',
       (e) => {
         e.preventDefault();
+        this.endCloseup({ restore: false });
         this.setZoom(this.zoomTarget - e.deltaY * 0.0012);
       },
       { passive: false }
@@ -354,10 +400,34 @@ export class TreeScene {
       return;
     }
     const hit = this.raycaster.intersectObjects(this.ornamentGroup.children, true)[0];
-    if (!hit) return;
-    let o = hit.object;
+    let o = hit ? hit.object : this.nearestOrnament(x, y, rect);
     while (o && !o.userData.record) o = o.parent;
     if (o) this.onOrnamentTap(o.userData.record);
+    else this.endCloseup();
+  }
+
+  // Ornaments are small, so a tap close to one counts: the nearest front-facing ornament
+  // within a fingertip (about 30px) of the tap.
+  nearestOrnament(x, y, rect) {
+    let best = null;
+    let bestD = 30;
+    const v = new THREE.Vector3();
+    const toCam = new THREE.Vector3();
+    const radial = new THREE.Vector3();
+    for (const o of this.ornamentGroup.children) {
+      o.getWorldPosition(v);
+      v.y -= 0.15; // the body hangs below the hook
+      radial.set(v.x, 0, v.z);
+      toCam.copy(this.camera.position).sub(v).setY(0);
+      if (radial.lengthSq() > 1e-6 && radial.normalize().dot(toCam.normalize()) < 0.2) continue;
+      v.project(this.camera);
+      const d = Math.hypot(rect.left + ((v.x + 1) / 2) * rect.width - x, rect.top + ((1 - v.y) / 2) * rect.height - y);
+      if (d < bestD) {
+        bestD = d;
+        best = o;
+      }
+    }
+    return best;
   }
 
   // ---------- Loop ----------
