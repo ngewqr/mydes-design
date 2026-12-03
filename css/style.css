@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Urbanist';
+  src: url('../assets/fonts/Urbanist-Medium.ttf') format('truetype');
+  font-weight: 100 900; /* one Medium file covers every weight, so the browser never fakes bold */
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg: #0f1526;
   --panel: #161c2c;
@@ -13,7 +21,7 @@
   --on-primary: #121726;
   --radius: 16px;
   --display: 'Instrument Serif', Georgia, serif;
-  --sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans: 'Urbanist', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --safe-b: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
 }
@@ -56,6 +64,7 @@ button { cursor: pointer; }
 }
 .chip:hover { background: rgba(32, 38, 56, 0.9); }
 .zoom { position: fixed; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 116px); }
+.city { position: fixed; left: 16px; top: calc(env(safe-area-inset-top, 0px) + 116px); }
 
 .bar {
   position: fixed; left: 50%; transform: translateX(-50%);

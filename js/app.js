@@ -2,6 +2,7 @@
 import { CONFIG } from './config.js';
 import { createStore, SlotTakenError } from './store.js';
 import { TreeScene } from './scene.js';
+import { VIEWS } from './room.js';
 import { OrnamentPreview } from './preview.js';
 import { PaintPad, photoCanvas, canvasToBlob } from './paint.js';
 import { PALETTE, SHAPES, KIND_LABEL, defaultSpec, buildOrnament } from './ornaments.js';
@@ -70,6 +71,7 @@ function houseRecords(slotCount) {
     ['shape', { shape: 'gingerbread', color: '#A5652F', finish: 'matte' }],
     ['bauble', { color: '#B9BEC8', finish: 'glitter', ribbon: '#1E2A5A', cap: 'silver' }],
     ['shape', { shape: 'bell', color: '#D9B45E', finish: 'shiny' }],
+    ['bauble', { color: '#E0702A', finish: 'glitter', ribbon: '#C9A24E', cap: 'gold' }],
     ['bauble', { color: '#E3A3AC', finish: 'shiny', ribbon: '#EDE6D6', cap: 'gold' }]
   ];
   const out = [];
@@ -94,6 +96,7 @@ function setView(view) {
   $('placeHint').hidden = !placing;
   $('bar').hidden = placing;
   $('zoomBtn').hidden = placing;
+  $('cityBtn').hidden = placing;
   if (view === 'editor') preview.start();
   else preview.stop();
   if (sheetOpen) $('sheet').scrollTop = 0;
@@ -404,9 +407,15 @@ async function main() {
     $('loading').innerHTML = '<p>This tree needs a browser with WebGL.</p>';
     return;
   }
-  const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 700 ? 0.7 : 1;
+  const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 700 ? 0.85 : 1;
+  let city = VIEWS[0][0];
+  try {
+    const saved = localStorage.getItem('mydes-tree-view');
+    if (VIEWS.some(([id]) => id === saved)) city = saved;
+  } catch (e) { /* storage unavailable: keep the default */ }
   scene = new TreeScene($('stage'), {
     quality,
+    city,
     year: CONFIG.year,
     onOrnamentTap: openNote,
     onSlotTap: () => {}
@@ -459,6 +468,19 @@ async function main() {
   $('placeConfirm').addEventListener('click', confirmPlacement);
   $('noteClose').addEventListener('click', () => setView('tree'));
   $('reportBtn').addEventListener('click', reportNote);
+  const showCity = () => {
+    const label = VIEWS.find(([id]) => id === city)[1];
+    $('cityBtn').querySelector('span').textContent = label;
+    $('cityBtn').setAttribute('aria-label', `Window view: ${label}. Tap to change the view.`);
+  };
+  showCity();
+  $('cityBtn').addEventListener('click', () => {
+    const i = VIEWS.findIndex(([id]) => id === city);
+    city = VIEWS[(i + 1) % VIEWS.length][0];
+    scene.setCity(city);
+    showCity();
+    try { localStorage.setItem('mydes-tree-view', city); } catch (e) { /* not saved; fine */ }
+  });
   $('zoomBtn').addEventListener('click', () => scene.setZoom(scene.zoomTarget > 0.5 ? 0 : 0.7));
   setInterval(() => {
     $('zoomBtn').querySelector('span').textContent = scene.zoomTarget > 0.5 ? 'See the whole tree' : 'Get closer';
