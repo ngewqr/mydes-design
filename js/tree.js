@@ -182,12 +182,32 @@ export function buildTree({ quality = 1 } = {}) {
   for (let i = 0; i < 14; i++) {
     const a = i * golden;
     addSprig(
-      new THREE.Vector3(0, H - 0.45 + i * 0.025, 0),
-      new THREE.Vector3(Math.cos(a) * 0.4, 1, Math.sin(a) * 0.4),
+      new THREE.Vector3(0, H - 0.62 + i * 0.012, 0),
+      new THREE.Vector3(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55),
       0.32,
       rr(-0.5, 0.5),
       1
     );
+  }
+
+  // No needles may reach the star: sprigs near the trunk that would poke up past its lowest
+  // point are shrunk to end just below it. Only sizes change, so the layout stays the same.
+  const STAR_CLEAR = H + 0.05 - 0.3;
+  const sPos = new THREE.Vector3();
+  const sQuat = new THREE.Quaternion();
+  const sScale = new THREE.Vector3();
+  const corner = new THREE.Vector3();
+  function fitBelowStar(m) {
+    m.decompose(sPos, sQuat, sScale);
+    if (Math.hypot(sPos.x, sPos.z) > 0.7) return;
+    let rise = 0;
+    for (const [cx, cy] of [[0, 0.25], [0, -0.25], [1, 0.25], [1, -0.25]]) {
+      rise = Math.max(rise, corner.set(cx, cy, 0).applyQuaternion(sQuat).y * sScale.x);
+    }
+    if (sPos.y + rise <= STAR_CLEAR) return;
+    const room = STAR_CLEAR - sPos.y;
+    const k = room > 0 ? room / rise : 0.05;
+    m.compose(sPos, sQuat, sScale.multiplyScalar(Math.max(0.05, k)));
   }
 
   // Skipped sprigs still draw their random numbers, so everything after this
@@ -198,6 +218,7 @@ export function buildTree({ quality = 1 } = {}) {
   for (const s of sprigs) {
     col.setRGB(s.shade * rr(0.85, 1.05), s.shade * rr(0.95, 1.08), s.shade * rr(0.85, 1.0));
     if (s.skip) continue;
+    fitBelowStar(s.m);
     foliage.setMatrixAt(fi, s.m);
     foliage.setColorAt(fi, col);
     fi++;
