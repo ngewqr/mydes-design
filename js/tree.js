@@ -109,6 +109,39 @@ export function buildTree({ quality = 1 } = {}) {
     roughness: 0.85,
     metalness: 0
   });
+  // Close-ups cut a hole through the needles in front of the ornament being looked at
+  // (scene.js sets these each frame). The hole is a cone from the camera to the ornament,
+  // so it covers the same circle on screen however far away the needles are.
+  const focus = { center: { value: new THREE.Vector3() }, radius: { value: 0 } };
+  sprigMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFocus = focus.center;
+    sh.uniforms.uFocusR = focus.radius;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFocusWP;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 fwp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          fwp = instanceMatrix * fwp;
+        #endif
+        vFocusWP = (modelMatrix * fwp).xyz;`
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFocusWP;\nuniform vec3 uFocus;\nuniform float uFocusR;')
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        if (uFocusR > 0.0) {
+          vec3 axis = uFocus - cameraPosition;
+          float len = length(axis);
+          vec3 dir = axis / len;
+          vec3 rel = vFocusWP - cameraPosition;
+          float along = dot(rel, dir);
+          if (along < len && length(rel - dir * along) < uFocusR * along / len) discard;
+        }`
+      );
+  };
 
   const up = new THREE.Vector3(0, 1, 0);
   const sprigs = [];
@@ -329,5 +362,5 @@ export function buildTree({ quality = 1 } = {}) {
     topper.rotation.y = Math.sin(time * 0.6) * 0.25;
   }
 
-  return { group, slots, update };
+  return { group, slots, update, focus };
 }

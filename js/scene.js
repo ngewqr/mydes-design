@@ -183,6 +183,14 @@ export class TreeScene {
       // moves the near clipping plane up to just in front of the ornament.
       nearClip = THREE.MathUtils.lerp(0.1, d - 0.26, c * c);
     }
+    // Clear the needles in front of the ornament in close-up.
+    const focus = this.tree.focus;
+    if (this.closeSlot && this.closeup > 0.02) {
+      const p = this.closeSlot.position;
+      this.treeGroup.updateMatrixWorld();
+      focus.center.value.set(p.x, p.y - 0.3, p.z).applyMatrix4(this.treeGroup.matrixWorld);
+      focus.radius.value = 0.2 * this.closeup;
+    } else focus.radius.value = 0;
     if (Math.abs(this.camera.near - nearClip) > 1e-4) {
       this.camera.near = nearClip;
       this.camera.updateProjectionMatrix();
