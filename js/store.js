@@ -114,7 +114,8 @@ class SupabaseStore {
 }
 
 export async function createStore() {
-  if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) {
+  const demo = new URLSearchParams(location.search).has('demo');
+  if (!demo && CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) {
     const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
     return new SupabaseStore(createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey));
   }

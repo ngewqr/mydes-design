@@ -290,8 +290,8 @@ export function buildTree({ quality = 1 } = {}) {
       .add(new THREE.Vector3(Math.cos(t.theta) * 0.06, -0.04, Math.sin(t.theta) * 0.06))
   }));
 
-  function update(time) {
-    glow.material.opacity = 0.56 + Math.sin(time * 2.2) * 0.06;
+  function update(time, glowScale = 1) {
+    glow.material.opacity = (0.56 + Math.sin(time * 2.2) * 0.06) * glowScale;
     topper.rotation.y = Math.sin(time * 0.6) * 0.25;
   }
 

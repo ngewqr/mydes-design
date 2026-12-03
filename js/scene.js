@@ -15,17 +15,22 @@ function ringTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
-  const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,227,160,0.55)');
-  gr.addColorStop(0.5, 'rgba(255,214,120,0.25)');
-  gr.addColorStop(1, 'rgba(255,214,120,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = 'rgba(255,240,200,0.95)';
-  g.lineWidth = 6;
-  g.setLineDash([10, 8]);
+  g.fillStyle = 'rgba(15,21,38,0.55)';
   g.beginPath();
-  g.arc(64, 64, 30, 0, Math.PI * 2);
+  g.arc(64, 64, 52, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#FFFFFF';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.arc(64, 64, 46, 0, Math.PI * 2);
+  g.stroke();
+  g.lineWidth = 8;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(64, 42);
+  g.lineTo(64, 86);
+  g.moveTo(42, 64);
+  g.lineTo(86, 64);
   g.stroke();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -98,7 +103,7 @@ export class TreeScene {
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.45, 0.82);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.4, 0.85);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
     this.composer = composer;
@@ -203,11 +208,11 @@ export class TreeScene {
     this.hideSlots();
     this.mode = 'place';
     this.ghostBuild = build;
-    const mat = new THREE.SpriteMaterial({ map: this.ringTex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
+    const mat = new THREE.SpriteMaterial({ map: this.ringTex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, opacity: 0.92 });
     for (const slot of this.freeSlots()) {
       const s = new THREE.Sprite(mat);
-      s.position.copy(slot.position).add(new THREE.Vector3(0, -0.15, 0));
-      s.scale.setScalar(0.26);
+      s.position.copy(slot.position).add(new THREE.Vector3(Math.cos(slot.theta) * 0.08, -0.14, Math.sin(slot.theta) * 0.08));
+      s.scale.setScalar(0.16);
       s.userData.slot = slot;
       s.renderOrder = 5;
       this.markerGroup.add(s);
@@ -238,7 +243,6 @@ export class TreeScene {
       this.ghost = null;
     }
     this.selectedSlot = slot;
-    for (const m of this.markerGroup.children) m.visible = m.userData.slot !== slot;
     if (!slot || !this.ghostBuild) return;
     this.ghost = this.ghostBuild();
     this.place(this.ghost, slot);
@@ -318,10 +322,24 @@ export class TreeScene {
     const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
     if (this.mode === 'place') {
-      const hit = this.raycaster.intersectObjects(this.markerGroup.children, false)[0];
-      if (hit) {
-        this.selectSlot(hit.object.userData.slot);
-        this.onSlotTap(hit.object.userData.slot);
+      // Pick the nearest visible spot within a fingertip of the tap.
+      let best = null;
+      let bestD = 40;
+      const v = new THREE.Vector3();
+      for (const m of this.markerGroup.children) {
+        if (!m.visible) continue;
+        m.getWorldPosition(v).project(this.camera);
+        const sx = rect.left + ((v.x + 1) / 2) * rect.width;
+        const sy = rect.top + ((1 - v.y) / 2) * rect.height;
+        const d = Math.hypot(sx - x, sy - y);
+        if (d < bestD) {
+          bestD = d;
+          best = m;
+        }
+      }
+      if (best) {
+        this.selectSlot(best.userData.slot);
+        this.onSlotTap(best.userData.slot);
       }
       return;
     }
@@ -347,7 +365,7 @@ export class TreeScene {
     }
     this.treeGroup.rotation.y = this.yaw;
     this.updateCamera(dt);
-    this.tree.update(time);
+    this.tree.update(time, 1 - this.zoom * 0.55);
 
     for (const o of this.ornamentGroup.children) {
       o.rotation.z = Math.sin(time * 1.3 + o.userData.phase) * 0.035;
@@ -361,8 +379,15 @@ export class TreeScene {
         }
       }
     }
-    const pulse = 0.24 + Math.sin(time * 3) * 0.03;
-    for (const m of this.markerGroup.children) m.scale.setScalar(pulse);
+    // Only offer spots on the side of the tree facing the camera.
+    const pulse = 0.22 + Math.sin(time * 3) * 0.02;
+    const wp = new THREE.Vector3();
+    for (const m of this.markerGroup.children) {
+      m.getWorldPosition(wp);
+      const facing = wp.z / (Math.hypot(wp.x, wp.z) || 1);
+      m.visible = facing > 0.35 && m.userData.slot !== this.selectedSlot;
+      m.scale.setScalar(pulse);
+    }
     if (this.ghost) this.ghost.rotation.z = Math.sin(time * 2) * 0.05;
     this.composer.render();
   }
