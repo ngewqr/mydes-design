@@ -228,8 +228,20 @@ function buildOptions() {
     );
   } else {
     box.append(
-      radioGroup('Shape', SHAPES, s.shape, set('shape')),
-      radioGroup('Colour', swatchItems(PALETTE.shape), s.color, set('color'), { swatch: true, large: true }),
+      radioGroup('Shape', SHAPES, s.shape, (v) => {
+        s.shape = v;
+        // A gingerbread man starts out cookie-brown and matte, unless a colour was already chosen.
+        if (v === 'gingerbread' && !state.colorPicked) {
+          s.color = '#A5652F';
+          s.finish = 'matte';
+          buildOptions();
+        }
+        refreshPreview();
+      }),
+      radioGroup('Colour', swatchItems(PALETTE.shape), s.color, (v) => {
+        state.colorPicked = true;
+        set('color')(v);
+      }, { swatch: true, large: true }),
       radioGroup('Finish', [['shiny', 'Shiny'], ['matte', 'Matte'], ['glitter', 'Glitter']], s.finish, set('finish'))
     );
   }
@@ -238,6 +250,7 @@ function buildOptions() {
 function openEditor(kind, { keep = false } = {}) {
   if (!keep || state.kind !== kind) {
     state.kind = kind;
+    state.colorPicked = false;
     state.spec = defaultSpec(kind);
     state.photo = null;
     $('fromInput').value = '';
@@ -377,6 +390,29 @@ async function confirmPlacement() {
 }
 
 // ---------- Notes ----------
+// Visitors' pictures are drawn onto canvases rather than shown as images, so phones and browsers
+// do not offer "Save image" on long-press or right-click. A screenshot still works; nothing stops that.
+function loadPicture(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+function clearCanvas(c) {
+  c.getContext('2d').clearRect(0, 0, c.width, c.height);
+}
+
+function drawPicture(c, img) {
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const s = Math.min(img.naturalWidth, img.naturalHeight);
+  g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
+}
+
 // Tapping an ornament flies the camera to it, then opens its note.
 function onOrnamentTap(record) {
   scene.focusOrnament(record);
@@ -400,8 +436,16 @@ async function openNote(record) {
   $('notePhoto').classList.toggle('round', record.kind === 'bauble');
   $('noteThumb').hidden = hasPicture;
   if (hasPicture) {
-    $('notePhotoImg').src = record.image_url;
-    $('notePhotoImg').alt = record.kind === 'globe' ? 'The photo in this snow globe' : 'The painting on this bauble';
+    const label = record.kind === 'globe' ? 'The photo in this snow globe' : 'The painting on this bauble';
+    $('notePhotoCanvas').setAttribute('aria-label', label);
+    $('lightboxCanvas').setAttribute('aria-label', label);
+    clearCanvas($('notePhotoCanvas'));
+    clearCanvas($('lightboxCanvas'));
+    loadPicture(record.image_url).then((img) => {
+      if (state.noteRecord !== record || !img) return;
+      drawPicture($('notePhotoCanvas'), img);
+      drawPicture($('lightboxCanvas'), img);
+    });
   }
   setView('note');
   if (hasPicture) return;
@@ -497,12 +541,15 @@ async function main() {
   $('placeConfirm').addEventListener('click', confirmPlacement);
   $('noteClose').addEventListener('click', () => setView('tree'));
   $('notePhoto').addEventListener('click', () => {
-    $('lightboxImg').src = $('notePhotoImg').src;
-    $('lightboxImg').alt = $('notePhotoImg').alt;
     $('lightbox').hidden = false;
     $('lightboxClose').focus();
   });
   $('lightbox').addEventListener('click', () => ($('lightbox').hidden = true));
+  // No context menu or dragging on visitors' pictures.
+  document.querySelectorAll('.no-save').forEach((el) => {
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+  });
   $('reportBtn').addEventListener('click', reportNote);
   const showCity = () => {
     const label = VIEWS.find(([id]) => id === city)[1];
