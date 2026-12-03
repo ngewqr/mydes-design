@@ -1,35 +1,51 @@
-# MYDES Design Malaysia
+# The tree we all decorate · MYDES
 
-Professional web design agency website for MYDES Design - specializing in Graphic Design, Branding Design, and Web Design services based in Malaysia.
+A 3D Christmas tree that everyone decorates together, live at **https://bymydes.com**.
 
-## Project Structure
+Visitors spin the tree, zoom in, tap any ornament to read its note, and hang one of their own:
 
-- `index.html` - Main website file
-- `css/style.css` - Styling and responsive design
-- `js/script.js` - Interactive functionality
-- `images/` - Image assets and placeholders
+- **Painted bauble**: paint with your finger; the drawing wraps onto the bauble. Colour, finish (shiny, matte, glitter), ribbon and cap.
+- **Photo snow globe**: your photo under glass, with base colour and cap.
+- **Name ornament**: a name lettered in script on a disc, gold or silver.
+- **Shapes**: star, heart, gingerbread, candy cane or bell, with colour and finish.
 
-## Technologies Used
+Each ornament can carry a "From" name and a note of up to 120 characters. After choosing an ornament, the visitor taps a glowing spot on the tree to hang it. New ornaments appear for everyone in real time.
 
-- HTML5
-- CSS3
-- Vanilla JavaScript
+## How it is built
 
-## Features
+Static site, no build step. Three.js and supabase-js load from jsdelivr.
 
-- Responsive design (mobile, tablet, desktop)
-- Smooth animations and transitions
-- Services showcase
-- Portfolio/Case studies
-- Team profiles
-- Testimonials
-- Contact form
-- Modern, professional aesthetic
+| Path | Purpose |
+|---|---|
+| `index.html`, `css/style.css` | Page and interface |
+| `js/app.js` | Interface controller: picker, editors, placement, notes |
+| `js/scene.js` | Renderer, bloom, camera, drag, pinch and tap handling |
+| `js/tree.js` | Procedural fir tree, lights, topper and ornament spots |
+| `js/ornaments.js` | 3D ornament builders |
+| `js/room.js` | Room, Kuala Lumpur skyline, floor and gifts |
+| `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
+| `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
+| `supabase/schema.sql` | Database, security rules and image bucket |
 
-## Getting Started
+## Backend
 
-Simply open `index.html` in your web browser to view the website.
+Supabase project `mydes-tree` (ref `grjwmcjbyfbdjndjqpsw`, Singapore).
 
----
+- `ornaments`: one row per ornament. One visible ornament per spot. Anyone can read visible rows and add new ones; nobody can edit or delete through the public key.
+- `reports`: three reports hide an ornament for review.
+- `ornament-images` bucket: public; images only; 1 MB per file.
+- At most 30 new ornaments per minute across the whole site.
 
-*Placeholder content created with Lorem Ipsum*
+The anon key in `js/config.js` is public by design; the security rules above limit what it can do. Moderation queries are at the end of `supabase/schema.sql`.
+
+Note: free Supabase projects pause after 7 days without activity. Upgrade the project, or visit the site at least weekly, to keep it running.
+
+## Local testing
+
+Serve the folder with any static web server and open it. Add `?demo` to the address to keep ornaments in your own browser instead of the shared tree.
+
+## Hosting
+
+GitHub Pages serves the `main` branch root at `bymydes.com` (see `CNAME`). DNS is on Cloudflare.
+
+© 2026 MYDES Design
