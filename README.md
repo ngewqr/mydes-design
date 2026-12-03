@@ -45,6 +45,10 @@ Note: free Supabase projects pause after 7 days without activity. Upgrade the pr
 
 Serve the folder with any static web server and open it. Add `?demo` to the address to keep ornaments in your own browser instead of the shared tree.
 
+## Releasing
+
+Run `python3 tools/bump-version.py` before committing a change to any script or stylesheet. It gives the files new `?v=` addresses in `index.html` and `admin.html`, so visitors get the update on their next load instead of a cached copy (GitHub Pages lets browsers reuse files for 10 minutes).
+
 ## Hosting
 
 GitHub Pages serves the `main` branch root at `bymydes.com` (see `CNAME`). DNS is on Cloudflare.
