@@ -1,5 +1,5 @@
 // The room around the tree: a painted back wall with two arched windows onto a
-// night skyline (Melbourne or Kuala Lumpur), curtains, a wooden floor, a rug and gifts.
+// Melbourne night view (the CBD or Docklands), curtains, a wooden floor, a rug and gifts.
 import * as THREE from 'three';
 import { createRandom } from './tree.js';
 
@@ -9,21 +9,22 @@ const WALL_H = 13;
 const FLOOR_Y = -0.25;
 const SCALE = 1.5; // the wall is drawn at 1.5x for a sharper view through the windows
 
-export const CITIES = [
-  ['melbourne', 'Melbourne'],
-  ['kl', 'Kuala Lumpur']
+// Window views, all of Melbourne at night.
+export const VIEWS = [
+  ['city', 'Melbourne CBD'],
+  ['docklands', 'Docklands']
 ];
 
 const WINDOWS = {
-  melbourne: { kinds: ['eureka', 'rialto'], sky: ['#0A0F2C', '#2B2A6A', '#6A4A6E'] },
-  kl: { kinds: ['tower', 'twins'], sky: ['#0A1230', '#2A3C8E', '#2A3C8E'] }
+  city: { kinds: ['eureka', 'rialto'], sky: ['#0A0F2C', '#2B2A6A', '#6A4A6E'] },
+  docklands: { kinds: ['wheel', 'bolte'], sky: ['#080D28', '#22306A', '#5A4670'] }
 };
 
 function drawWall(c, city) {
   const rand = createRandom(7);
   const g = c.getContext('2d');
   g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  const cfg = WINDOWS[city] || WINDOWS.melbourne;
+  const cfg = WINDOWS[city] || WINDOWS.city;
   const toY = (y) => (FLOOR_Y + WALL_H - y) * PX;
   const toX = (x) => (x + WALL_W / 2) * PX;
 
@@ -74,7 +75,7 @@ function drawWall(c, city) {
       g.arc(left + rand() * (right - left), top + rand() * (bottom - top) * 0.6, rand() * 1.8 + 0.4, 0, Math.PI * 2);
       g.fill();
     }
-    if (w.kind === 'twins' || w.kind === 'rialto') {
+    if (w.kind === 'rialto' || w.kind === 'bolte') {
       g.fillStyle = '#F4EFD9';
       g.beginPath();
       g.arc(right - 60, top + 120, 22, 0, Math.PI * 2);
@@ -96,64 +97,7 @@ function drawWall(c, city) {
       lit(x, y, wd, bottom - y);
     };
     const baseY = bottom;
-    if (w.kind === 'eureka' || w.kind === 'rialto') {
-      drawMelbourne(g, w.kind, { left, right, baseY, rand, lit, block });
-    } else if (w.kind === 'tower') {
-      const tx = left + (right - left) * 0.62;
-      g.strokeStyle = '#8FA3E0';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(tx, baseY - 300);
-      g.lineTo(tx, baseY - 400);
-      g.stroke();
-      g.fillStyle = '#FF5A5A';
-      g.beginPath();
-      g.arc(tx, baseY - 402, 4, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = '#1A2350';
-      g.fillRect(tx - 7, baseY - 300, 14, 300);
-      g.fillStyle = '#2E3F86';
-      g.beginPath();
-      g.ellipse(tx, baseY - 300, 30, 18, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = 'rgba(246,213,138,0.9)';
-      g.fillRect(tx - 30, baseY - 302, 60, 4);
-      block(left, baseY - 130, 60);
-      block(left + 55, baseY - 190, 46, '#18204A');
-      block(left + 100, baseY - 110, 50);
-      block(tx + 18, baseY - 150, 40, '#18204A');
-      block(tx + 56, baseY - 100, right - tx - 56);
-    } else {
-      const tower = (cx) => {
-        const s = [[-24, 0], [-24, -330], [-19, -350], [-19, -390], [-13, -410], [-13, -440], [0, -470]];
-        g.fillStyle = '#1E2A63';
-        g.beginPath();
-        g.moveTo(cx + s[0][0], baseY + s[0][1]);
-        for (const [x, y] of s) g.lineTo(cx + x, baseY + y);
-        for (let i = s.length - 1; i >= 0; i--) g.lineTo(cx - s[i][0], baseY + s[i][1]);
-        g.closePath();
-        g.fill();
-        g.save();
-        g.clip();
-        lit(cx - 24, baseY - 470, 48, 470);
-        g.restore();
-        g.strokeStyle = '#C8D2F2';
-        g.lineWidth = 2.5;
-        g.beginPath();
-        g.moveTo(cx, baseY - 470);
-        g.lineTo(cx, baseY - 540);
-        g.stroke();
-      };
-      const c1 = left + (right - left) * 0.36;
-      const c2 = left + (right - left) * 0.6;
-      tower(c1);
-      tower(c2);
-      g.fillStyle = '#C8D2F2';
-      g.fillRect(c1 + 24, baseY - 240, c2 - c1 - 48, 6);
-      block(left, baseY - 120, 50);
-      block(c2 + 30, baseY - 170, 44, '#18204A');
-      block(c2 + 72, baseY - 100, right - c2 - 72);
-    }
+    drawMelbourne(g, w.kind, { left, right, baseY, rand, lit, block });
     g.restore();
 
     // Frame and mullions.
@@ -215,7 +159,87 @@ function drawMelbourne(g, kind, { left, right, baseY, rand, lit, block }) {
   g.fillStyle = glow;
   g.fillRect(left, baseY - 160, W, 160);
 
-  if (kind === 'eureka') {
+  const water = (y) => {
+    g.fillStyle = '#0B1230';
+    g.fillRect(left, y, W, baseY - y);
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = rand() < 0.3 ? 'rgba(255,214,130,0.55)' : 'rgba(170,190,255,0.35)';
+      g.fillRect(left + rand() * W, y + 3 + rand() * (baseY - y - 6), 6 + rand() * 14, 1.6);
+    }
+  };
+
+  if (kind === 'wheel') {
+    // Melbourne Star observation wheel over the harbour.
+    const wy = baseY - 40;
+    block(left, wy - 120, 50, '#151B3C');
+    block(left + W * 0.82, wy - 150, W * 0.18, '#151B3C');
+    const cx = left + W * 0.5;
+    const cy = wy - 190;
+    const R = 92;
+    g.strokeStyle = 'rgba(200,215,255,0.9)';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(cx - 50, wy);
+    g.lineTo(cx, cy);
+    g.lineTo(cx + 50, wy);
+    g.stroke();
+    g.lineWidth = 1.2;
+    g.strokeStyle = 'rgba(170,200,255,0.75)';
+    g.beginPath();
+    for (let i = 0; i < 21; i++) {
+      const a = (i / 21) * Math.PI * 2;
+      g.moveTo(cx, cy);
+      g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+    }
+    g.stroke();
+    g.lineWidth = 4;
+    g.strokeStyle = '#9FC3FF';
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.stroke();
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(cx, cy, R * 0.9, 0, Math.PI * 2);
+    g.stroke();
+    for (let i = 0; i < 21; i++) {
+      const a = (i / 21) * Math.PI * 2;
+      g.fillStyle = i % 3 ? '#FFE3A0' : '#FFFFFF';
+      g.beginPath();
+      g.arc(cx + Math.cos(a) * (R + 7), cy + Math.sin(a) * (R + 7), 4.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#FFFFFF';
+    g.beginPath();
+    g.arc(cx, cy, 6, 0, Math.PI * 2);
+    g.fill();
+    water(wy);
+  } else if (kind === 'bolte') {
+    // Bolte Bridge: two tall pylons and a lit deck over the water, Docklands towers behind.
+    const wy = baseY - 46;
+    block(left + 10, wy - 230, 40, '#151B3C');
+    block(left + W * 0.68, wy - 260, 46, '#18204A');
+    block(left + W * 0.86, wy - 180, W * 0.14, '#151B3C');
+    const deckY = wy - 46;
+    for (const px of [left + W * 0.36, left + W * 0.52]) {
+      const pylon = [[px - 7, wy], [px - 5, wy - 330], [px, wy - 345], [px + 5, wy - 330], [px + 7, wy]];
+      poly(pylon, '#AEB8D6');
+      g.fillStyle = 'rgba(255,255,255,0.9)';
+      g.fillRect(px - 1, wy - 345, 2, 345);
+      g.fillStyle = '#FF5A5A';
+      g.beginPath();
+      g.arc(px, wy - 348, 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#2A3466';
+    g.fillRect(left, deckY, W, 12);
+    for (let x = left + 6; x < right; x += 16) {
+      g.fillStyle = 'rgba(255,214,140,0.95)';
+      g.fillRect(x, deckY - 3, 4, 3);
+    }
+    g.fillStyle = '#1A2149';
+    for (let x = left + 30; x < right; x += 70) g.fillRect(x, deckY + 12, 8, wy - deckY - 12);
+    water(wy);
+  } else if (kind === 'eureka') {
     const riverY = baseY - 34;
     // Background blocks.
     block(left, riverY - 150, 44, '#151B3C');
@@ -388,7 +412,7 @@ function floorTexture() {
   return t;
 }
 
-export function buildRoom(city = 'melbourne') {
+export function buildRoom(city = 'city') {
   const group = new THREE.Group();
   const wallTex = wallTexture(city);
   const wall = new THREE.Mesh(

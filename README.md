@@ -22,7 +22,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/scene.js` | Renderer, bloom, camera, drag, pinch and tap handling |
 | `js/tree.js` | Procedural fir tree, lights, topper and ornament spots |
 | `js/ornaments.js` | 3D ornament builders |
-| `js/room.js` | Room, Kuala Lumpur skyline, floor and gifts |
+| `js/room.js` | Room, Melbourne night views (CBD, Docklands), floor and gifts |
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |

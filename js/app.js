@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { createStore, SlotTakenError } from './store.js';
 import { TreeScene } from './scene.js';
-import { CITIES } from './room.js';
+import { VIEWS } from './room.js';
 import { OrnamentPreview } from './preview.js';
 import { PaintPad, photoCanvas, canvasToBlob } from './paint.js';
 import { PALETTE, SHAPES, KIND_LABEL, defaultSpec, buildOrnament } from './ornaments.js';
@@ -408,10 +408,10 @@ async function main() {
     return;
   }
   const quality = matchMedia('(pointer: coarse)').matches || innerWidth < 700 ? 0.85 : 1;
-  let city = 'melbourne';
+  let city = VIEWS[0][0];
   try {
-    const saved = localStorage.getItem('mydes-tree-city');
-    if (CITIES.some(([id]) => id === saved)) city = saved;
+    const saved = localStorage.getItem('mydes-tree-view');
+    if (VIEWS.some(([id]) => id === saved)) city = saved;
   } catch (e) { /* storage unavailable: keep the default */ }
   scene = new TreeScene($('stage'), {
     quality,
@@ -469,17 +469,17 @@ async function main() {
   $('noteClose').addEventListener('click', () => setView('tree'));
   $('reportBtn').addEventListener('click', reportNote);
   const showCity = () => {
-    const label = CITIES.find(([id]) => id === city)[1];
+    const label = VIEWS.find(([id]) => id === city)[1];
     $('cityBtn').querySelector('span').textContent = label;
-    $('cityBtn').setAttribute('aria-label', `Window view: ${label}. Tap to change the city.`);
+    $('cityBtn').setAttribute('aria-label', `Window view: ${label}. Tap to change the view.`);
   };
   showCity();
   $('cityBtn').addEventListener('click', () => {
-    const i = CITIES.findIndex(([id]) => id === city);
-    city = CITIES[(i + 1) % CITIES.length][0];
+    const i = VIEWS.findIndex(([id]) => id === city);
+    city = VIEWS[(i + 1) % VIEWS.length][0];
     scene.setCity(city);
     showCity();
-    try { localStorage.setItem('mydes-tree-city', city); } catch (e) { /* not saved; fine */ }
+    try { localStorage.setItem('mydes-tree-view', city); } catch (e) { /* not saved; fine */ }
   });
   $('zoomBtn').addEventListener('click', () => scene.setZoom(scene.zoomTarget > 0.5 ? 0 : 0.7));
   setInterval(() => {
