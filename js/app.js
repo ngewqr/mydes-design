@@ -291,6 +291,12 @@ function buildBrushControls() {
 
 // ---------- Placement ----------
 function startPlacing() {
+  if (!$('fromInput').value.trim()) {
+    $('editorError').textContent = 'Add your name so people know who hung it.';
+    $('editorError').hidden = false;
+    $('fromInput').focus();
+    return;
+  }
   if (state.kind === 'globe' && !state.photo) {
     $('editorError').textContent = 'Choose a photo for your snow globe.';
     $('editorError').hidden = false;
