@@ -6,18 +6,18 @@ import { starShape } from './tree.js';
 export const PALETTE = {
   bauble: [
     ['Berry red', '#A8262E'], ['Pine', '#24563C'], ['Navy', '#1E2A5A'], ['Gold', '#D9B45E'], ['Ivory', '#EDE6D6'],
-    ['Rose', '#E3A3AC'], ['Plum', '#5A2350'], ['Sky', '#AFCFE6'], ['Cocoa', '#5C3A26'], ['Silver', '#B9BEC8']
+    ['Rose', '#E3A3AC'], ['Plum', '#5A2350'], ['Sky', '#AFCFE6'], ['Cocoa', '#5C3A26'], ['Silver', '#B9BEC8'], ['Orange', '#E0702A']
   ],
-  ribbon: [['Red', '#A8262E'], ['Gold', '#C9A24E'], ['Ivory', '#EDE6D6'], ['Green', '#24563C'], ['Navy', '#1E2A5A'], ['Rose', '#E3A3AC']],
+  ribbon: [['Red', '#A8262E'], ['Gold', '#C9A24E'], ['Ivory', '#EDE6D6'], ['Green', '#24563C'], ['Navy', '#1E2A5A'], ['Rose', '#E3A3AC'], ['Orange', '#E0702A']],
   brush: [
     ['White', '#FFFFFF'], ['Gold', '#E9D29A'], ['Red', '#C42A33'], ['Green', '#2F6B48'],
-    ['Navy', '#1E2A5A'], ['Black', '#1A1A1A'], ['Pink', '#E7A9B3'], ['Sky', '#AFCFE6']
+    ['Navy', '#1E2A5A'], ['Black', '#1A1A1A'], ['Pink', '#E7A9B3'], ['Sky', '#AFCFE6'], ['Orange', '#F08A3C']
   ],
-  disc: [['Navy', '#1E2A5A'], ['Berry red', '#A8262E'], ['Pine', '#24563C'], ['Plum', '#5A2350'], ['Ivory', '#EDE6D6']],
-  base: [['Pine', '#24563C'], ['Berry red', '#A8262E'], ['Navy', '#1E2A5A'], ['Ivory', '#EDE6D6']],
+  disc: [['Navy', '#1E2A5A'], ['Berry red', '#A8262E'], ['Pine', '#24563C'], ['Plum', '#5A2350'], ['Ivory', '#EDE6D6'], ['Orange', '#E0702A']],
+  base: [['Pine', '#24563C'], ['Berry red', '#A8262E'], ['Navy', '#1E2A5A'], ['Ivory', '#EDE6D6'], ['Orange', '#E0702A']],
   shape: [
     ['Gold', '#D9B45E'], ['Berry red', '#B3202A'], ['Rose', '#E3A3AC'], ['Ivory', '#EDE6D6'],
-    ['Pine', '#24563C'], ['Navy', '#1E2A5A'], ['Silver', '#B9BEC8'], ['Gingerbread', '#A5652F']
+    ['Pine', '#24563C'], ['Navy', '#1E2A5A'], ['Silver', '#B9BEC8'], ['Gingerbread', '#A5652F'], ['Orange', '#E0702A']
   ]
 };
 
@@ -51,7 +51,7 @@ export function loadTexture(url) {
           url,
           (t) => {
             t.colorSpace = THREE.SRGBColorSpace;
-            t.anisotropy = 4;
+            t.anisotropy = 16;
             resolve(t);
           },
           undefined,
@@ -78,6 +78,7 @@ function sparkle() {
   }
   g.putImageData(img, 0, 0);
   sparkleMap = new THREE.CanvasTexture(c);
+  sparkleMap.anisotropy = 8;
   sparkleMap.wrapS = sparkleMap.wrapT = THREE.RepeatWrapping;
   sparkleMap.repeat.set(3, 3);
   return sparkleMap;
@@ -109,7 +110,7 @@ let paintSphere = null;
 // samples the texture's corner, which holds the plain bauble colour.
 function paintedSphereGeometry() {
   if (paintSphere) return paintSphere;
-  const g = new THREE.SphereGeometry(R_BALL, 48, 32);
+  const g = new THREE.SphereGeometry(R_BALL, 72, 48);
   const pos = g.attributes.position;
   const uv = g.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
@@ -134,7 +135,7 @@ function hook(group, length, metal = 'gold') {
 
 function ribbonLoop(group, y, color) {
   const loop = new THREE.Mesh(
-    new THREE.TorusGeometry(0.024, 0.006, 8, 24),
+    new THREE.TorusGeometry(0.024, 0.006, 12, 40),
     new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.5 })
   );
   loop.position.y = y;
@@ -142,7 +143,7 @@ function ribbonLoop(group, y, color) {
 }
 
 function cap(group, y, metal) {
-  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.045, 16), metalMaterial(metal));
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.045, 32), metalMaterial(metal));
   c.position.y = y;
   group.add(c);
 }
@@ -150,11 +151,13 @@ function cap(group, y, metal) {
 // ---------- Name ornament face ----------
 export async function nameFaceCanvas(name, disc, metal, year) {
   try {
-    await document.fonts.load('64px "Great Vibes"');
+    await Promise.all([document.fonts.load('64px "Great Vibes"'), document.fonts.load('34px Urbanist')]);
   } catch (e) { /* the fallback font is acceptable */ }
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  // Drawn at 1024px (2x) so the lettering stays sharp when you zoom in.
+  c.width = c.height = 1024;
   const g = c.getContext('2d');
+  g.scale(2, 2);
   let ink = metal === 'silver' ? '#D7DBE3' : '#E9D29A';
   if (disc === '#EDE6D6') ink = metal === 'silver' ? '#6E7480' : '#9A7A2E';
   g.fillStyle = disc;
@@ -175,7 +178,7 @@ export async function nameFaceCanvas(name, disc, metal, year) {
     g.font = `${size}px "Great Vibes", "Brush Script MT", cursive`;
   }
   g.fillText(text, 256, 236);
-  g.font = '600 34px Inter, system-ui, sans-serif';
+  g.font = '34px Urbanist, system-ui, sans-serif';
   g.fillText(String(year).split('').join(' '), 256, 352);
   return c;
 }
@@ -208,9 +211,10 @@ function gingerbreadShape() {
 
 function stripeTexture(color) {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 64;
+  c.width = 512;
+  c.height = 128;
   const g = c.getContext('2d');
+  g.scale(2, 2);
   g.fillStyle = '#F7F2EA';
   g.fillRect(0, 0, 256, 64);
   g.fillStyle = color;
@@ -230,7 +234,7 @@ function stripeTexture(color) {
   return t;
 }
 
-const extrudeOpts = { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 3 };
+const extrudeOpts = { depth: 0.03, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 6, curveSegments: 32 };
 
 function buildShape(group, spec) {
   const color = spec.color || '#D9B45E';
@@ -256,14 +260,14 @@ function buildShape(group, spec) {
       body.position.y = top - 0.14;
       group.add(body);
       const icing = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
-      const dot = new THREE.SphereGeometry(0.009, 10, 8);
+      const dot = new THREE.SphereGeometry(0.009, 16, 12);
       const z = 0.03;
       for (const [x, y] of [[-0.018, 0.07], [0.018, 0.07], [0, 0.005], [0, -0.03]]) {
         const d = new THREE.Mesh(dot, icing);
         d.position.set(x, y, z);
         body.add(d);
       }
-      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 6, 16, Math.PI), icing);
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 10, 24, Math.PI), icing);
       smile.rotation.z = Math.PI;
       smile.position.set(0, 0.052, z);
       body.add(smile);
@@ -280,7 +284,7 @@ function buildShape(group, spec) {
         new THREE.Vector3(-0.07, -0.065, 0)
       ]);
       const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(path, 64, 0.017, 14, false),
+        new THREE.TubeGeometry(path, 128, 0.017, 20, false),
         new THREE.MeshPhysicalMaterial({ map: stripeTexture(color), roughness: 0.25, clearcoat: 1 })
       );
       tube.position.x = 0.035;
@@ -293,11 +297,11 @@ function buildShape(group, spec) {
       const profile = [
         [0.0, 0], [0.028, 0], [0.04, -0.02], [0.048, -0.07], [0.068, -0.12], [0.088, -0.135], [0.0, -0.135]
       ].map(([x, y]) => new THREE.Vector2(x, y));
-      const bell = new THREE.Mesh(new THREE.LatheGeometry(profile, 40), mat);
+      const bell = new THREE.Mesh(new THREE.LatheGeometry(profile, 64), mat);
       bell.material.side = THREE.DoubleSide;
       bell.position.y = top - 0.02;
       group.add(bell);
-      const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), metalMaterial('gold'));
+      const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.022, 24, 16), metalMaterial('gold'));
       clapper.position.y = top - 0.16;
       group.add(clapper);
       break;
@@ -356,12 +360,12 @@ export function buildOrnament(kind, spec = {}, { image = null, year = new Date()
     cap(group, -0.045, spec.cap);
     const cy = -0.055 - R_BALL;
     const photoMat = new THREE.MeshStandardMaterial({ color: 0x2a3e78, roughness: 0.7, side: THREE.DoubleSide });
-    const photo = new THREE.Mesh(new THREE.CircleGeometry(0.085, 48), photoMat);
+    const photo = new THREE.Mesh(new THREE.CircleGeometry(0.085, 64), photoMat);
     photo.position.set(0, cy + 0.005, 0);
     group.add(photo);
     applyImage(photoMat);
     const snow = new THREE.Mesh(
-      new THREE.SphereGeometry(0.098, 32, 12, 0, Math.PI * 2, Math.PI * 0.68, Math.PI * 0.32),
+      new THREE.SphereGeometry(0.098, 48, 16, 0, Math.PI * 2, Math.PI * 0.68, Math.PI * 0.32),
       new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.9 })
     );
     snow.position.y = cy;
@@ -374,7 +378,7 @@ export function buildOrnament(kind, spec = {}, { image = null, year = new Date()
     const flakeMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.008, transparent: true, opacity: 0.9 });
     group.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(flakes), flakeMat));
     const glass = new THREE.Mesh(
-      new THREE.SphereGeometry(R_BALL, 40, 28),
+      new THREE.SphereGeometry(R_BALL, 64, 40),
       new THREE.MeshPhysicalMaterial({
         color: 0xdfeaf2,
         metalness: 0,
@@ -388,12 +392,12 @@ export function buildOrnament(kind, spec = {}, { image = null, year = new Date()
     glass.position.y = cy;
     group.add(glass);
     const baseMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.072, 0.092, 0.055, 32),
+      new THREE.CylinderGeometry(0.072, 0.092, 0.055, 48),
       new THREE.MeshPhysicalMaterial({ color: new THREE.Color(spec.base || '#24563C'), roughness: 0.3, clearcoat: 0.8 })
     );
     baseMesh.position.y = cy - R_BALL + 0.005;
     group.add(baseMesh);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.006, 8, 40), metalMaterial(spec.cap));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.074, 0.006, 12, 64), metalMaterial(spec.cap));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = cy - R_BALL + 0.03;
     group.add(rim);
@@ -403,22 +407,22 @@ export function buildOrnament(kind, spec = {}, { image = null, year = new Date()
     ribbonLoop(group, -0.012, '#EDE6D6');
     const r = 0.14;
     const cy = -0.04 - r;
-    const rimMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.026, 48, 1, true), metalMaterial(metal));
+    const rimMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.026, 72, 1, true), metalMaterial(metal));
     rimMesh.rotation.x = Math.PI / 2;
     rimMesh.position.y = cy;
     group.add(rimMesh);
     const faceMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.disc || '#1E2A5A'), roughness: 0.45 });
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 48), faceMat);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r, 72), faceMat);
     face.position.set(0, cy, 0.013);
     group.add(face);
-    const back = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.disc || '#1E2A5A'), roughness: 0.45 }));
+    const back = new THREE.Mesh(new THREE.CircleGeometry(r, 72), new THREE.MeshStandardMaterial({ color: new THREE.Color(spec.disc || '#1E2A5A'), roughness: 0.45 }));
     back.rotation.y = Math.PI;
     back.position.set(0, cy, -0.013);
     group.add(back);
     nameFaceCanvas(spec.name, spec.disc || '#1E2A5A', metal, year).then((c) => {
       const t = new THREE.CanvasTexture(c);
       t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
+      t.anisotropy = 16;
       faceMat.map = t;
       faceMat.color.set(0xffffff);
       faceMat.needsUpdate = true;

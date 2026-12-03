@@ -38,7 +38,7 @@ function ringTexture() {
 }
 
 export class TreeScene {
-  constructor(container, { onOrnamentTap, onSlotTap, quality = 1, year } = {}) {
+  constructor(container, { onOrnamentTap, onSlotTap, quality = 1, year, city } = {}) {
     this.container = container;
     this.onOrnamentTap = onOrnamentTap || (() => {});
     this.onSlotTap = onSlotTap || (() => {});
@@ -47,7 +47,8 @@ export class TreeScene {
     this.mode = 'view';
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality < 1 ? 1.5 : 2));
+    // Render at the screen's full sharpness (up to 2x); phones used to be capped at 1.5x, which looked soft.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -77,7 +78,8 @@ export class TreeScene {
     front.position.set(0, 3, 4.5);
     scene.add(front);
 
-    scene.add(buildRoom());
+    this.room = buildRoom(city);
+    scene.add(this.room.group);
     const tree = buildTree({ quality });
     this.tree = tree;
     this.treeGroup = new THREE.Group();
@@ -101,9 +103,13 @@ export class TreeScene {
     this.yawVelocity = 0;
     this.yawTween = null;
 
-    const composer = new EffectComposer(renderer);
+    // The post-processing chain renders off-screen, which skips the canvas's own antialiasing.
+    // A multisampled target restores smooth edges on needles and ornaments.
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    const composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.4, 0.85);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.3, 0.88);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
     this.composer = composer;
@@ -114,6 +120,10 @@ export class TreeScene {
     this.resize();
     new ResizeObserver(() => this.resize()).observe(container);
     renderer.setAnimationLoop(() => this.frame());
+  }
+
+  setCity(city) {
+    this.room.setCity(city);
   }
 
   // ---------- Camera ----------

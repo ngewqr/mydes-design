@@ -13,7 +13,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l3 6h-6z' fill='%23D9B45E'/%3E%3Cpath d='M16 7l9 13H7z' fill='%2324563C'/%3E%3Cpath d='M16 13l11 14H5z' fill='%231E4A33'/%3E%3Crect x='14' y='27' width='4' height='4' fill='%235C3A26'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/Urbanist-Medium.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
 { "imports": {
@@ -30,6 +31,11 @@
     <img class="logo" src="assets/mydes-logo.png" width="635" height="200" alt="MYDES">
     <h1>The tree we all decorate</h1>
   </header>
+
+  <button id="cityBtn" class="chip city" type="button" aria-label="Window view: Melbourne. Tap to change the city.">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l4-2v13M9 21V4h6v17M15 21V9l4 2v10"/></svg>
+    <span>Melbourne</span>
+  </button>
 
   <button id="zoomBtn" class="chip zoom" type="button">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg>
