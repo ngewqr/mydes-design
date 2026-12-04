@@ -8,6 +8,9 @@ import { listProjects, safeImage } from './shared/projects.js';
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INK = '#1A1916';
+// MYDES orange, used sparingly: about one pixel in 25.
+const ACCENT = '#E0743A';
+const ACCENT_SHARE = 0.04;
 
 const SERVICES = STUDIO.pitches;
 
@@ -177,7 +180,8 @@ function build() {
     return o ? { ...o, tx, ty } : {
       x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, tx, ty,
       // The logo prints left to right, a few pixels at a time.
-      wake: (tx / W) * 1.5 + Math.random() * 0.5, alpha: 0, a: 1, jx: Math.random() * 1000
+      wake: (tx / W) * 1.5 + Math.random() * 0.5, alpha: 0, a: 1, jx: Math.random() * 1000,
+      hot: Math.random() < ACCENT_SHARE
     };
   });
   shapeNow = null;
@@ -233,7 +237,6 @@ function tick(now) {
   const t = (now - startTime) / 1000;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = INK;
   const size = Math.max(2, spacing * 0.72);
   const R = phone ? 70 : 110;
   for (const d of dots) {
@@ -258,8 +261,15 @@ function tick(now) {
     d.vy *= 0.8;
     d.x += d.vx;
     d.y += d.vy;
-    ctx.globalAlpha = d.alpha;
-    ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
+  }
+  // Draw ink pixels first, then the few orange ones, so the colour changes only once a frame.
+  for (const hot of [false, true]) {
+    ctx.fillStyle = hot ? ACCENT : INK;
+    for (const d of dots) {
+      if (d.hot !== hot || t < d.wake) continue;
+      ctx.globalAlpha = d.alpha;
+      ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
+    }
   }
   ctx.globalAlpha = 1;
   if (!document.body.classList.contains('ready') && t > 2.2) document.body.classList.add('ready');
