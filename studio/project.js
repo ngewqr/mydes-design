@@ -1,11 +1,75 @@
 // One project, written like a short article: title, story, cover and gallery.
-import { cover } from '../shared/art.js';
-import { listProjects, getProject, safeImage } from '../shared/projects.js';
-import { inline } from '../shared/richtext.js';
+import { cover } from './shared/art.js';
+import { listProjects, getProject, safeImage } from './shared/projects.js';
+import { inline } from './shared/richtext.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const slug = new URLSearchParams(location.search).get('p') || '';
+const SITE = 'https://bymydes.com/';
+
+// Sets or creates a <meta> or <link> tag in the head.
+function headTag(tag, key, keyValue, attr, value) {
+  let el = document.head.querySelector(`${tag}[${key}="${keyValue}"]`);
+  if (!el) {
+    el = document.createElement(tag);
+    el.setAttribute(key, keyValue);
+    document.head.append(el);
+  }
+  el.setAttribute(attr, value);
+}
+
+// Search and share details for this project: description, canonical address, share tags and
+// schema.org data (CreativeWork by MYDES, plus breadcrumbs). Sample projects are kept out of search.
+function describe(p, image) {
+  const url = `${SITE}project?p=${encodeURIComponent(p.slug)}`;
+  const title = `${p.title} · MYDES`;
+  const text = (p.summary || `${p.title}, ${[p.kind, p.year].filter(Boolean).join(', ')}, by MYDES, a digital branding studio.`).slice(0, 300);
+  const img = image || `${SITE}assets/og-mydes.png`;
+  headTag('meta', 'name', 'description', 'content', text);
+  headTag('link', 'rel', 'canonical', 'href', url);
+  headTag('meta', 'property', 'og:title', 'content', title);
+  headTag('meta', 'property', 'og:description', 'content', text);
+  headTag('meta', 'property', 'og:url', 'content', url);
+  headTag('meta', 'property', 'og:image', 'content', img);
+  headTag('meta', 'name', 'twitter:title', 'content', title);
+  headTag('meta', 'name', 'twitter:description', 'content', text);
+  headTag('meta', 'name', 'twitter:image', 'content', img);
+  if (p.sample) {
+    headTag('meta', 'name', 'robots', 'content', 'noindex');
+    return;
+  }
+  const org = { '@type': 'Organization', '@id': `${SITE}#organization`, name: 'MYDES', url: SITE };
+  const images = [image, ...(p.content || []).flatMap((b) => (b.type === 'image' ? [b.url] : b.type === 'pair' ? b.urls || [] : []))]
+    .map(safeImage).filter(Boolean);
+  const work = {
+    '@type': 'CreativeWork',
+    '@id': `${url}#work`,
+    name: p.title,
+    url,
+    description: text,
+    creator: org,
+    publisher: org,
+    inLanguage: 'en',
+    mainEntityOfPage: url
+  };
+  if (p.kind) work.genre = p.kind;
+  if (p.year) work.dateCreated = String(p.year);
+  if (images.length) work.image = [...new Set(images)];
+  if (p.created_at) work.datePublished = p.created_at;
+  if (p.updated_at) work.dateModified = p.updated_at;
+  const crumbs = {
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE },
+      { '@type': 'ListItem', position: 2, name: p.title, item: url }
+    ]
+  };
+  const ld = document.createElement('script');
+  ld.type = 'application/ld+json';
+  ld.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': [work, crumbs] });
+  document.head.append(ld);
+}
 
 // Shows a picture blocky first, then sharper in steps, then the real image.
 function pixelImage(src, alt, w, h) {
@@ -53,8 +117,13 @@ function pixelImage(src, alt, w, h) {
 async function render() {
   const [p, all] = await Promise.all([getProject(slug), listProjects()]);
   $('main').removeAttribute('aria-busy');
-  if (!p) { $('missing').hidden = false; return; }
+  if (!p) {
+    $('missing').hidden = false;
+    headTag('meta', 'name', 'robots', 'content', 'noindex');
+    return;
+  }
   document.title = `${p.title} · MYDES`;
+  describe(p, safeImage(p.cover_url));
   $('meta').textContent = [p.kind, p.year, p.sample ? 'sample project' : null].filter(Boolean).join(' · ');
   $('title').textContent = p.title;
   $('lead').textContent = p.summary || '';
@@ -101,7 +170,7 @@ async function render() {
   const at = list.findIndex((x) => x.slug === p.slug);
   if (list.length > 1 && at >= 0) {
     const next = list[(at + 1) % list.length];
-    $('next').href = `project.html?p=${encodeURIComponent(next.slug)}`;
+    $('next').href = `project?p=${encodeURIComponent(next.slug)}`;
     $('nextTitle').textContent = next.title;
     $('next').hidden = false;
   }

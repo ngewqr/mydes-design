@@ -2,7 +2,7 @@
 // logo's own 635 x 200 coordinates). Drawing these thick strokes as a mask over the
 // real logo reveals it as if written by hand, and ends on the exact logo.
 export const LOGO = {
-  src: new URL('../../assets/mydes-logo.png', import.meta.url).href,
+  src: '/assets/mydes-logo.png',
   width: 635,
   height: 200,
   pen: 60,

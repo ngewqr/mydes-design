@@ -26,6 +26,9 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
+| `studio/` | MYDES studio website: home (`index.html`), project pages (`project?p=…`), shared styles and scripts. Built for the site root; it lives in `/studio` until the tree moves to `/christmas2026` |
+| `404.html` | Page-not-found page in the studio style |
+| `sitemap.xml`, `robots.txt`, `tools/build-sitemap.py`, `.github/workflows/sitemap.yml` | Sitemap of the home page and every published project, rebuilt daily and after each push |
 | `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
 | `supabase/admin.sql`, `supabase/passkeys.sql`, `supabase/functions/admin-auth` | Admin functions, passkey sign-in and sessions |
 
@@ -41,6 +44,12 @@ Supabase project `mydes-tree` (ref `grjwmcjbyfbdjndjqpsw`, Singapore).
 The anon key in `js/config.js` is public by design; the security rules above limit what it can do. The admin area is at `https://bymydes.com/admin/`. Sign in with a passkey (Face ID, Touch ID, a fingerprint or the device PIN) or, while it is turned on, the admin PIN. Signing in gives a 12-hour token kept for that browser tab only. New people or devices get a one-time invite code (valid 48 hours) from "People and devices". Once everyone has a passkey, PIN sign-in can be turned off there. The PIN is stored only as a hash in the database; after 10 wrong PINs in 15 minutes PIN sign-in refuses all attempts until the window passes (passkeys still work). A forgotten PIN can be reset with the query at the end of `supabase/admin.sql`.
 
 Note: free Supabase projects pause after 7 days without activity. Upgrade the project, or visit the site at least weekly, to keep it running.
+
+## Search
+
+- `sitemap.xml` lists the home page and every published studio project (`/project?p=…`) with its cover image. A GitHub Action rebuilds it every day and after each push to `main`; run it now from the Actions tab (Sitemap > Run workflow) or with `python3 tools/build-sitemap.py`.
+- The studio home has schema.org data for MYDES (Organization, WebSite, WebPage) and share tags with `assets/og-mydes.png`. Each project page adds a CreativeWork and breadcrumbs. Sample projects and missing projects are marked `noindex`.
+- Submit `https://bymydes.com/sitemap.xml` in Google Search Console once the studio is at the site root.
 
 ## Local testing
 

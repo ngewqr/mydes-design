@@ -1,4 +1,4 @@
-// Shared content for the three concept mock-ups.
+// Words and sample projects for the studio site.
 // SAMPLE ONLY: the projects below are invented placeholders until real work is supplied.
 export const STUDIO = {
   tagline: 'Digital Branding Studio',

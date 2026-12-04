@@ -1,9 +1,9 @@
 // Concept C: the page is a field of pixels. They gather into the logo, then into a picture
 // for each service as you scroll, and scatter when the cursor comes close.
-import { LOGO, tintedLogo } from '../shared/logo.js';
-import { STUDIO } from '../shared/content.js';
-import { cover } from '../shared/art.js';
-import { listProjects, safeImage } from '../shared/projects.js';
+import { LOGO, tintedLogo } from './shared/logo.js';
+import { STUDIO } from './shared/content.js';
+import { cover } from './shared/art.js';
+import { listProjects, safeImage } from './shared/projects.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,7 +33,7 @@ listProjects().then(({ real, projects }) => {
   $('grid').replaceChildren(...projects.map((p) => {
     const li = document.createElement('li');
     const a = document.createElement('a');
-    a.href = `project.html?p=${encodeURIComponent(p.slug)}`;
+    a.href = `project?p=${encodeURIComponent(p.slug)}`;
     const thumb = document.createElement('div');
     thumb.className = 'thumb';
     const src = safeImage(p.cover_url);

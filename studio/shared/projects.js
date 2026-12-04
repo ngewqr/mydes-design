@@ -1,5 +1,5 @@
 // Loads studio projects from Supabase. Until any are published, the sample projects are used.
-import { CONFIG } from '../../js/config.js';
+import { CONFIG } from '/js/config.js';
 import { PROJECTS } from './content.js';
 
 const REST = `${CONFIG.supabaseUrl}/rest/v1/studio_projects`;
