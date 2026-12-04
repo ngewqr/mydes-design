@@ -19,14 +19,36 @@ button { font: inherit; color: inherit; }
 .sample { font-size: 11px; letter-spacing: .02em; color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
-/* Announcement banner across the very top (shared/announce.js removes it after the season). */
-.announce { position: fixed; inset: 0 0 auto; height: 34px; z-index: 6; display: flex; align-items: center; overflow: hidden; background: var(--ink); color: var(--paper); text-decoration: none; font-size: 13px; letter-spacing: .02em; }
-.announce-track { display: flex; align-items: center; flex: none; white-space: nowrap; animation: announce 40s linear infinite; }
-.announce-track span { padding: 0 18px; }
-.announce-track i { width: 6px; height: 6px; background: var(--accent); flex: none; }
-.announce:hover .announce-track, .announce:focus-visible .announce-track { animation-play-state: paused; }
-@media (hover: hover) { .announce:hover { color: var(--accent); } }
-.announce:focus-visible { outline-offset: -3px; }
+/* Announcement banner across the very top (shared/announce.js removes it after the season).
+   Christmas green, twinkling gold stars, a string of fairy lights, and an orange call to action. */
+.announce { --xmas: #17452F; --gold: #F2C14E; position: fixed; inset: 0 0 auto; height: 42px; z-index: 6; display: flex; align-items: center; overflow: hidden; background: linear-gradient(90deg, #12392A, var(--xmas) 30%, #1D5A3C 70%, #12392A); color: #FFF8EC; text-decoration: none; font-size: 14px; letter-spacing: .01em; }
+.announce::after { content: ''; position: absolute; left: 0; right: 0; bottom: 1px; height: 5px; pointer-events: none;
+  background:
+    radial-gradient(circle, var(--gold) 1.6px, transparent 2.2px) 0 50% / 28px 5px repeat-x,
+    radial-gradient(circle, #E0743A 1.6px, transparent 2.2px) 7px 50% / 28px 5px repeat-x,
+    radial-gradient(circle, #FF5A4E 1.6px, transparent 2.2px) 14px 50% / 28px 5px repeat-x,
+    radial-gradient(circle, #FFF8EC 1.6px, transparent 2.2px) 21px 50% / 28px 5px repeat-x;
+  animation: lights 2.4s steps(4) infinite; }
+.announce-run { flex: 1; min-width: 0; overflow: hidden; display: flex; -webkit-mask: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.announce-track { display: flex; align-items: center; flex: none; white-space: nowrap; animation: announce 45s linear infinite; }
+.announce-track span { padding: 0 16px; }
+.announce-track .hl { font-weight: 600; color: var(--gold); }
+.announce-track i { flex: none; font-style: normal; color: var(--gold); font-size: 15px; line-height: 1; animation: twinkle 2.4s ease-in-out infinite; }
+.announce-track i::before { content: '✦'; }
+.announce-track i:nth-of-type(3n+2) { animation-delay: .8s; }
+.announce-track i:nth-of-type(3n) { animation-delay: 1.6s; }
+.announce-cta { flex: none; display: inline-flex; align-items: center; gap: 6px; margin: 0 10px 0 4px; padding: 6px 14px; border-radius: 999px; background: #E0743A; color: #fff; font-weight: 600; font-size: 13px; box-shadow: 0 0 0 3px rgba(242, 193, 78, .25); transition: transform .3s var(--ease), box-shadow .3s; }
+.announce-cta b { font-weight: 600; transition: transform .3s var(--ease); }
+@media (hover: hover) {
+  .announce:hover .announce-track { animation-play-state: paused; }
+  .announce:hover .announce-cta { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(242, 193, 78, .45); }
+  .announce:hover .announce-cta b { transform: translateX(3px); }
+}
+.announce:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
 @keyframes announce { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .announce-track { animation: none; } }
-html.has-announce .top { top: 34px; }
+@keyframes twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+/* The bulbs swap colours along the string, like chasing fairy lights. */
+@keyframes lights { to { background-position: 7px 50%, 14px 50%, 21px 50%, 28px 50%; } }
+@media (prefers-reduced-motion: reduce) { .announce-track, .announce-track i, .announce::after { animation: none; } }
+@media (max-width: 480px) { .announce { font-size: 13px; } .announce-cta { padding: 6px 12px; margin-right: 8px; } }
+html.has-announce .top { top: 42px; }
