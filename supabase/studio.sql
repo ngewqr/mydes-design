@@ -119,3 +119,18 @@ grant execute on function public.studio_save(text, jsonb) to anon, authenticated
 grant execute on function public.studio_reorder(text, uuid[]) to anon, authenticated;
 grant execute on function public.studio_delete(text, uuid) to anon, authenticated;
 grant execute on function public.studio_pin_error(text) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- Migration "studio_projects_blocks": the story became WordPress-style blocks.
+-- body and gallery were replaced by content, an array of blocks:
+--   {type:'text', text}            paragraph; **bold**, *italic*, [link](https://...)
+--   {type:'heading', text}
+--   {type:'image', url, w, h, caption}
+--   {type:'pair', urls:[a, b], caption}
+--   {type:'quote', text, by}
+-- studio_save writes content; studio_delete also removes images used in content.
+--
+-- Migration "studio_sweep_unused_images": private.studio_sweep() runs after every save and
+-- deletes uploads older than a day that no project uses (replaced or removed images).
+-- The live definitions of studio_save, studio_delete and private.studio_sweep are in those
+-- migrations; see supabase_migrations.schema_migrations in the project for the full text.

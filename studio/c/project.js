@@ -1,14 +1,18 @@
 // One project, written like a short article: title, story, cover and gallery.
 import { cover } from '../shared/art.js';
 import { listProjects, getProject, safeImage } from '../shared/projects.js';
+import { inline } from '../shared/richtext.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const slug = new URLSearchParams(location.search).get('p') || '';
 
 // Shows a picture blocky first, then sharper in steps, then the real image.
-function pixelImage(src, alt) {
-  const fig = document.createElement('figure');
+function pixelImage(src, alt, w, h) {
+  const fig = document.createElement('div');
+  fig.className = 'frame';
+  // Reserve the space before the picture arrives, so the page does not jump.
+  if (w && h) fig.style.aspectRatio = `${w} / ${h}`;
   const img = new Image();
   img.alt = alt;
   img.decoding = 'async';
@@ -66,18 +70,32 @@ async function render() {
   } else if (p.sample) hero.innerHTML = cover(p.sample, 1600, 1200);
   else hero.hidden = true;
 
-  // The story: paragraphs separated by empty lines; single line breaks are kept.
-  const paras = (p.body || '').split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean);
-  $('body').replaceChildren(...paras.map((t) => {
-    const el = document.createElement('p');
-    t.split('\n').forEach((line, i) => { if (i) el.append(document.createElement('br')); el.append(line); });
-    return el;
-  }));
-  $('body').hidden = !paras.length;
-
-  const gallery = (p.gallery || []).map(safeImage).filter(Boolean);
-  $('gallery').replaceChildren(...gallery.map((u, i) => pixelImage(u, `${p.title}, image ${i + 2}`).fig));
-  $('gallery').hidden = !gallery.length;
+  // The story, block by block.
+  const story = (p.content || []).map((b) => {
+    if (b.type === 'text') { const el = document.createElement('p'); el.append(inline(b.text)); return el; }
+    if (b.type === 'heading') { const el = document.createElement('h2'); el.textContent = b.text; return el; }
+    if (b.type === 'quote') {
+      const q = document.createElement('blockquote');
+      const t = document.createElement('p');
+      t.textContent = b.text;
+      q.append(t);
+      if (b.by) { const c = document.createElement('cite'); c.textContent = b.by; q.append(c); }
+      return q;
+    }
+    if (b.type === 'image' || b.type === 'pair') {
+      const urls = (b.type === 'image' ? [b.url] : b.urls || []).map(safeImage).filter(Boolean);
+      if (!urls.length) return null;
+      const fig = document.createElement('figure');
+      const holder = b.type === 'pair' && urls.length > 1 ? Object.assign(document.createElement('div'), { className: 'pair' }) : fig;
+      urls.forEach((u) => holder.append(pixelImage(u, b.caption || p.title, b.type === 'image' ? b.w : 0, b.type === 'image' ? b.h : 0).fig));
+      if (holder !== fig) fig.append(holder);
+      if (b.caption) { const c = document.createElement('figcaption'); c.textContent = b.caption; fig.append(c); }
+      return fig;
+    }
+    return null;
+  }).filter(Boolean);
+  $('story').replaceChildren(...story);
+  $('story').hidden = !story.length;
 
   const list = all.projects;
   const at = list.findIndex((x) => x.slug === p.slug);

@@ -43,9 +43,10 @@ const slugify = (s) =>
 
 // ---------- Images: shrink in the browser, then upload through the PIN-checked function ----------
 async function shrink(file) {
-  if (file.type === 'image/gif') return file;
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new Error('That file could not be read as an image.');
+  const size = { w: bmp.width, h: bmp.height };
+  if (file.type === 'image/gif') return { blob: file, ...size };
   const MAX = 2400;
   const k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -55,18 +56,39 @@ async function shrink(file) {
   const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
   const blob = await new Promise((r) => c.toBlob(r, type, 0.86));
   // Keep the original when shrinking does not help.
-  return blob && blob.size < file.size ? blob : file;
+  return { blob: blob && blob.size < file.size ? blob : file, ...size };
 }
 
 async function upload(file) {
   const fd = new FormData();
   fd.append('pin', pin);
-  const small = await shrink(file);
-  fd.append('file', small, file.name);
+  const { blob, w, h } = await shrink(file);
+  fd.append('file', blob, file.name);
   const res = await fetch(`${CONFIG.supabaseUrl}/functions/v1/studio-upload`, { method: 'POST', headers: HEADERS, body: fd });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data || !data.url) throw new Error((data && data.error) || 'The upload failed. Try again.');
-  return data.url;
+  return { url: data.url, w, h };
+}
+
+// Recommended sizes, shown next to each upload and checked after it.
+const SIZES = {
+  cover: { best: '2400 × 1800 px', min: [1600, 1200], note: 'Landscape, 4:3. The Work grid crops covers to 4:3, so keep the subject near the middle.' },
+  image: { best: '2400 px wide', min: [1600, 0], note: 'Shown full width. Any shape works: landscape, square or portrait.' },
+  pair: { best: '1600 × 2000 px each', min: [1000, 1250], note: 'Two portrait images side by side, both cropped to 4:5.' }
+};
+const GENERAL = 'JPG, PNG, WebP or GIF, up to 10 MB. Bigger photos are shrunk automatically, so upload the best quality you have.';
+
+function sizeLine(kind) {
+  const s = SIZES[kind];
+  const p = el('p', 'size');
+  p.append('Best size: ', el('b', null, s.best), `. ${s.note}`);
+  return p;
+}
+
+function lowRes(kind, w, h) {
+  const [mw, mh] = SIZES[kind].min;
+  if (!w || (w >= mw && h >= mh)) return '';
+  return `This image is ${w} × ${h} px, so it may look soft on large screens. ${SIZES[kind].best} is best.`;
 }
 
 function busy(delta) {
@@ -140,8 +162,8 @@ function showListError(msg) {
 // ---------- Editor ----------
 function openEditor(p) {
   editing = p
-    ? { ...p, gallery: [...(p.gallery || [])] }
-    : { id: null, title: '', slug: '', kind: '', year: new Date().getFullYear(), summary: '', body: '', cover_url: null, gallery: [], published: false };
+    ? { ...p, content: structuredClone(p.content || []) }
+    : { id: null, title: '', slug: '', kind: '', year: new Date().getFullYear(), summary: '', content: [{ type: 'text', text: '' }], cover_url: null, published: false };
   slugTouched = !!p;
   $('edTitle').textContent = p ? `Edit: ${p.title}` : 'New project';
   $('fTitle').value = editing.title;
@@ -149,13 +171,13 @@ function openEditor(p) {
   $('fKind').value = editing.kind || '';
   $('fYear').value = editing.year || '';
   $('fSummary').value = editing.summary || '';
-  $('fBody').value = editing.body || '';
   $('fPublished').checked = !!editing.published;
   $('deleteBtn').hidden = !p;
   $('edError').hidden = true;
   updateCount();
+  $('coverWarn').hidden = true;
   renderCover();
-  renderGallery();
+  renderBlocks();
   updateViewLink();
   $('listView').hidden = true;
   $('editor').hidden = false;
@@ -186,31 +208,118 @@ function renderCover() {
   $('coverMsg').textContent = editing.cover_url ? 'Replace the cover image' : 'Choose a cover image';
 }
 
-function renderGallery() {
-  $('gallery').replaceChildren(...editing.gallery.map((url, i) => {
-    const li = el('li');
+// ---------- Story blocks ----------
+const BLOCK_NAMES = { text: 'Paragraph', heading: 'Heading', image: 'Image', pair: 'Two images', quote: 'Quote' };
+
+function newBlock(type) {
+  if (type === 'image') return { type, url: '', caption: '' };
+  if (type === 'pair') return { type, urls: ['', ''], caption: '' };
+  if (type === 'quote') return { type, text: '', by: '' };
+  return { type, text: '' };
+}
+
+function imageSlot(kind, url, onFile) {
+  const slot = el('div', 'slot');
+  if (url) {
     const img = el('img');
     img.src = url;
     img.alt = '';
-    const acts = el('div', 'g-actions');
+    slot.append(img);
+  }
+  const drop = el('label', 'drop small');
+  const input = el('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/png,image/webp,image/gif';
+  const msg = el('span', null, url ? 'Replace image' : 'Choose an image');
+  drop.append(input, msg);
+  wireDrop(drop);
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    busy(1);
+    msg.textContent = 'Uploading…';
+    try {
+      const up = await upload(file);
+      onFile(up);
+      const w = lowRes(kind, up.w, up.h);
+      renderBlocks();
+      if (w) toast(w);
+    } catch (err) {
+      showEdError(err.message);
+      msg.textContent = url ? 'Replace image' : 'Choose an image';
+    } finally {
+      busy(-1);
+    }
+  });
+  slot.append(drop);
+  return slot;
+}
+
+function renderBlocks() {
+  const list = editing.content;
+  $('blocks').replaceChildren(...list.map((b, i) => {
+    const li = el('li', 'block');
+    const head = el('div', 'block-head');
+    head.append(el('span', 'kind', BLOCK_NAMES[b.type] || b.type));
     const mk = (label, aria, fn, disabled) => {
-      const b = el('button', 'icon', label);
-      b.type = 'button';
-      b.disabled = disabled;
-      b.setAttribute('aria-label', aria);
-      b.addEventListener('click', fn);
-      return b;
+      const btn = el('button', 'icon', label);
+      btn.type = 'button';
+      btn.disabled = disabled;
+      btn.setAttribute('aria-label', aria);
+      btn.addEventListener('click', fn);
+      return btn;
     };
-    const swap = (j) => { [editing.gallery[i], editing.gallery[j]] = [editing.gallery[j], editing.gallery[i]]; renderGallery(); };
-    acts.append(
-      mk('←', 'Move image earlier', () => swap(i - 1), i === 0),
-      mk('→', 'Move image later', () => swap(i + 1), i === editing.gallery.length - 1),
-      mk('✕', 'Remove image', () => { editing.gallery.splice(i, 1); renderGallery(); }, false)
+    const swap = (j) => { [list[i], list[j]] = [list[j], list[i]]; renderBlocks(); };
+    head.append(
+      mk('↑', 'Move up', () => swap(i - 1), i === 0),
+      mk('↓', 'Move down', () => swap(i + 1), i === list.length - 1),
+      mk('✕', 'Remove', () => {
+        const empty = !(b.text || b.url || (b.urls || []).some(Boolean));
+        if (empty || confirm(`Remove this ${BLOCK_NAMES[b.type].toLowerCase()}?`)) { list.splice(i, 1); renderBlocks(); }
+      }, false)
     );
-    li.append(img, acts);
+    li.append(head);
+
+    const field = (tag, cls, value, placeholder, onInput, max) => {
+      const f = el(tag, cls);
+      f.value = value || '';
+      f.placeholder = placeholder;
+      if (max) f.maxLength = max;
+      if (tag === 'textarea') f.rows = 4;
+      f.addEventListener('input', () => onInput(f.value));
+      return f;
+    };
+    if (b.type === 'text') li.append(field('textarea', null, b.text, 'Write a paragraph…', (v) => { b.text = v; }, 6000));
+    if (b.type === 'heading') li.append(field('input', 'h-input', b.text, 'A short heading', (v) => { b.text = v; }, 120));
+    if (b.type === 'quote') {
+      li.append(field('textarea', null, b.text, 'What the client said…', (v) => { b.text = v; }, 800));
+      li.append(field('input', null, b.by, 'Who said it (optional)', (v) => { b.by = v; }, 120));
+    }
+    if (b.type === 'image') {
+      li.append(sizeLine('image'));
+      const imgs = el('div', 'imgs');
+      imgs.append(imageSlot('image', b.url, (up) => { b.url = up.url; b.w = up.w; b.h = up.h; }));
+      li.append(imgs, field('input', null, b.caption, 'Caption (optional)', (v) => { b.caption = v; }, 200));
+    }
+    if (b.type === 'pair') {
+      li.append(sizeLine('pair'));
+      const imgs = el('div', 'imgs two');
+      [0, 1].forEach((k) => imgs.append(imageSlot('pair', b.urls[k], (up) => { b.urls[k] = up.url; })));
+      li.append(imgs, field('input', null, b.caption, 'Caption (optional)', (v) => { b.caption = v; }, 200));
+    }
     return li;
   }));
 }
+
+document.querySelectorAll('[data-add]').forEach((btn) => btn.addEventListener('click', () => {
+  editing.content.push(newBlock(btn.dataset.add));
+  renderBlocks();
+  const last = $('blocks').lastElementChild;
+  last.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const f = last.querySelector('textarea, input:not([type=file])');
+  if (f) f.focus({ preventScroll: true });
+}));
 
 $('fTitle').addEventListener('input', () => { if (!slugTouched) $('fSlug').value = slugify($('fTitle').value); });
 $('fSlug').addEventListener('input', () => { slugTouched = true; });
@@ -224,7 +333,11 @@ $('coverFile').addEventListener('change', async (e) => {
   busy(1);
   $('coverMsg').textContent = 'Uploading…';
   try {
-    editing.cover_url = await upload(file);
+    const up = await upload(file);
+    editing.cover_url = up.url;
+    const w = lowRes('cover', up.w, up.h);
+    $('coverWarn').textContent = w;
+    $('coverWarn').hidden = !w;
   } catch (err) {
     showEdError(err.message);
   } finally {
@@ -233,26 +346,8 @@ $('coverFile').addEventListener('change', async (e) => {
   }
 });
 
-$('galleryFile').addEventListener('change', async (e) => {
-  const files = [...e.target.files];
-  e.target.value = '';
-  for (let i = 0; i < files.length; i++) {
-    busy(1);
-    $('galleryMsg').textContent = `Uploading ${i + 1} of ${files.length}…`;
-    try {
-      editing.gallery.push(await upload(files[i]));
-      renderGallery();
-    } catch (err) {
-      showEdError(`${files[i].name}: ${err.message}`);
-    } finally {
-      busy(-1);
-    }
-  }
-  $('galleryMsg').textContent = 'Add images';
-});
-
 // Drag and drop onto the image areas.
-for (const drop of document.querySelectorAll('.drop')) {
+function wireDrop(drop) {
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', (e) => {
@@ -260,16 +355,28 @@ for (const drop of document.querySelectorAll('.drop')) {
     drop.classList.remove('over');
     const input = drop.querySelector('input');
     const dt = new DataTransfer();
-    [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')).forEach((f) => dt.items.add(f));
+    [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/')).slice(0, 1).forEach((f) => dt.items.add(f));
     input.files = dt.files;
     input.dispatchEvent(new Event('change'));
   });
 }
+document.querySelectorAll('.drop').forEach(wireDrop);
 
 function showEdError(msg) {
   $('edError').textContent = msg;
   $('edError').hidden = false;
   if (/PIN/.test(msg)) lock();
+}
+
+// Drops empty blocks and trims text before saving.
+function cleanContent(list) {
+  const t = (v) => String(v || '').trim();
+  return list.map((b) => {
+    if (b.type === 'image') return b.url ? { type: 'image', url: b.url, w: b.w || null, h: b.h || null, caption: t(b.caption) } : null;
+    if (b.type === 'pair') return b.urls.some(Boolean) ? { type: 'pair', urls: b.urls.filter(Boolean), caption: t(b.caption) } : null;
+    if (b.type === 'quote') return t(b.text) ? { type: 'quote', text: t(b.text), by: t(b.by) } : null;
+    return t(b.text) ? { type: b.type, text: t(b.text) } : null;
+  }).filter(Boolean);
 }
 
 $('editor').addEventListener('submit', async (e) => {
@@ -289,16 +396,16 @@ $('editor').addEventListener('submit', async (e) => {
     kind: $('fKind').value.trim(),
     year,
     summary: $('fSummary').value.trim(),
-    body: $('fBody').value.trim(),
+    content: cleanContent(editing.content),
     cover_url: editing.cover_url || '',
-    gallery: editing.gallery,
     published: $('fPublished').checked,
     sort: editing.id ? editing.sort : null
   };
   $('saveBtn').disabled = true;
   try {
     const { project: saved } = await rpc('studio_save', { project });
-    editing = { ...saved, gallery: [...saved.gallery] };
+    editing = { ...saved, content: structuredClone(saved.content) };
+    renderBlocks();
     slugTouched = true;
     $('fSlug').value = saved.slug;
     $('edTitle').textContent = `Edit: ${saved.title}`;
@@ -365,5 +472,14 @@ $('pinForm').addEventListener('submit', async (e) => {
   }
 });
 
+$('coverSize').replaceWith(Object.assign(sizeLine('cover'), { id: 'coverSize' }));
+$('sizeGuide').replaceChildren(
+  ...[['Cover image', 'cover'], ['Image', 'image'], ['Two images', 'pair']].map(([name, k]) => {
+    const li = el('li');
+    li.append(el('b', null, `${name}: `), `${SIZES[k].best}. ${SIZES[k].note}`);
+    return li;
+  }),
+  el('li', null, GENERAL)
+);
 $('kinds').replaceChildren(...STUDIO.services.map((s) => Object.assign(document.createElement('option'), { value: s })));
 addEventListener('beforeunload', (e) => { if (uploading > 0) e.preventDefault(); });

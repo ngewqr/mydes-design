@@ -1,10 +1,21 @@
 // Shared content for the three concept mock-ups.
 // SAMPLE ONLY: the projects below are invented placeholders until real work is supplied.
 export const STUDIO = {
-  line: 'A design studio for packaging, brands and characters.',
+  tagline: 'Digital Branding Studio',
+  line: 'We shape brands people remember, from the first sketch to the box in their hands.',
   about:
-    'We make the things people pick up, keep and remember: the box on the shelf, the mark on the door, the character on the cup. Small team, close work, every detail drawn by hand first.',
+    'MYDES is a digital branding studio. We design the things people pick up, keep and talk about: the box on the shelf, the mark on the door, the character on the cup. Small team, close collaboration, every detail drawn by hand before it goes digital.',
   services: ['Packaging', 'Branding', 'Design', 'Styling', 'Characters'],
+  // Shown in concept C, one section per service.
+  pitches: [
+    ['packaging', 'Packaging', 'Packaging people keep.', 'Your box is the first handshake. We design packaging that wins the shelf, feels good in the hand, and stays on the desk long after the product is gone.'],
+    ['branding', 'Branding', 'A brand with a voice.', 'Name, logo, colour and type, built as one system, so you look and sound like yourself everywhere: on the shopfront, the feed and the receipt.'],
+    ['design', 'Design', 'Every detail, considered.', 'Menus, campaigns, websites and signage, crafted to the last letter and pixel. Clear enough to read in a second, good enough to look at twice.'],
+    ['styling', 'Styling', 'Scenes that sell the story.', 'Art direction and set styling for shoots, launches and windows. The light, the props, the mood: everything that makes people stop scrolling.'],
+    ['characters', 'Characters', 'Characters with a heartbeat.', 'Mascots with real personality, ready for cups, stickers, screens and merch, with a set of moods for every season.']
+  ],
+  workTitle: 'Work we are proud of',
+  contactLead: 'Got a brand, a box or a big idea? Let\'s make it together.',
   email: 'hello@bymydes.com'
 };
 

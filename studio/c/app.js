@@ -9,24 +9,22 @@ const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INK = '#1A1916';
 
-const SERVICES = [
-  ['packaging', 'Packaging', 'Boxes, tins, bags and labels that people want to keep after the product is gone.'],
-  ['branding', 'Branding', 'Names, marks and type that feel like one voice everywhere they appear.'],
-  ['design', 'Design', 'Print, digital and everything between, drawn to the last detail.'],
-  ['styling', 'Styling', 'Sets, props and art direction for launches, shoots and shop windows.'],
-  ['characters', 'Characters', 'Mascots with a personality, ready for cups, stickers and screens.']
-];
+const SERVICES = STUDIO.pitches;
 
 // ---------- Page content ----------
+$('tagline').textContent = STUDIO.tagline;
 $('line').textContent = STUDIO.line;
+$('workTitle').textContent = STUDIO.workTitle;
+$('contactLead').textContent = STUDIO.contactLead;
 $('email').textContent = STUDIO.email;
 $('email').href = `mailto:${STUDIO.email}`;
-$('services').replaceChildren(...SERVICES.map(([shape, title, text], i) => {
+$('services').replaceChildren(...SERVICES.map(([shape, name, hook, text], i) => {
   const s = document.createElement('section');
   s.className = 'service';
   s.dataset.shape = shape;
-  s.innerHTML = `<div class="copy"><span class="n">0${i + 1}</span><h2></h2><p></p></div>`;
-  s.querySelector('h2').textContent = title;
+  s.innerHTML = `<div class="copy"><span class="n">0${i + 1} · <span class="name"></span></span><h2></h2><p></p></div>`;
+  s.querySelector('.name').textContent = name;
+  s.querySelector('h2').textContent = hook;
   s.querySelector('p').textContent = text;
   return s;
 }));

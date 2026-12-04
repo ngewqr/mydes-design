@@ -63,8 +63,10 @@
 
     <div class="field">
       <span class="label">Cover image</span>
+      <p class="size" id="coverSize"></p>
       <div class="cover" id="cover">
         <img id="coverImg" alt="" hidden>
+        <p class="warn" id="coverWarn" hidden></p>
         <label class="drop" id="coverDrop">
           <input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
           <span id="coverMsg">Choose a cover image</span>
@@ -73,18 +75,23 @@
     </div>
 
     <div class="field">
-      <label for="fBody">The story</label>
-      <textarea id="fBody" rows="9" maxlength="20000" placeholder="Write about the project. Leave an empty line between paragraphs."></textarea>
+      <span class="label">The story</span>
+      <p class="hint">Build the page like a blog post: add paragraphs, headings, images and quotes in any order, and move them up or down. In paragraphs you can write **bold**, *italic* and [link text](https://example.com).</p>
+      <ol class="blocks" id="blocks"></ol>
+      <div class="add-row" role="group" aria-label="Add to the story">
+        <span class="hint">Add</span>
+        <button class="btn quiet sm" type="button" data-add="text">Paragraph</button>
+        <button class="btn quiet sm" type="button" data-add="heading">Heading</button>
+        <button class="btn quiet sm" type="button" data-add="image">Image</button>
+        <button class="btn quiet sm" type="button" data-add="pair">Two images</button>
+        <button class="btn quiet sm" type="button" data-add="quote">Quote</button>
+      </div>
     </div>
 
-    <div class="field">
-      <span class="label">More images</span>
-      <ul class="gallery" id="gallery"></ul>
-      <label class="drop small">
-        <input id="galleryFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
-        <span id="galleryMsg">Add images</span>
-      </label>
-    </div>
+    <details class="guide">
+      <summary>Image sizes</summary>
+      <ul id="sizeGuide"></ul>
+    </details>
 
     <label class="check"><input id="fPublished" type="checkbox"> Show on the website</label>
 

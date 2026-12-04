@@ -54,11 +54,25 @@ textarea { resize: vertical; line-height: 1.5; }
 .drop.small { min-height: 64px; }
 .drop:hover, .drop.over { border-color: var(--accent); color: var(--ink); }
 .drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.gallery li { position: relative; }
-.gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; display: block; }
-.gallery .g-actions { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 4px; }
-.gallery .icon { width: 30px; height: 30px; font-size: 13px; background: rgba(255, 255, 255, .92); }
+.size { margin: 0; font-size: 13px; color: var(--mute); line-height: 1.5; }
+.size b { color: var(--ink); font-weight: 600; }
+.warn { margin: 0; font-size: 13px; color: #9A5B00; background: #FFF4DF; border-radius: 8px; padding: 8px 10px; }
+.blocks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.block { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+.block-head { display: flex; align-items: center; gap: 6px; }
+.block-head .kind { font-size: 13px; color: var(--mute); margin-right: auto; }
+.block .icon { width: 30px; height: 30px; font-size: 13px; }
+.block textarea, .block input { background: #FBF8F3; }
+.block .h-input { font-size: 20px; font-weight: 600; }
+.block .imgs { display: grid; gap: 8px; }
+.block .imgs.two { grid-template-columns: 1fr 1fr; }
+.block .slot { display: flex; flex-direction: column; gap: 6px; }
+.block .slot img { width: 100%; border-radius: 8px; display: block; max-height: 360px; object-fit: contain; background: #F1ECE4; }
+.block .two .slot img { aspect-ratio: 4 / 5; object-fit: cover; }
+.add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.guide { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fff; }
+.guide summary { cursor: pointer; font-weight: 600; }
+.guide ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.6; font-size: 14px; }
 .check { display: flex; align-items: center; gap: 10px; font-size: 16px; color: var(--ink); }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

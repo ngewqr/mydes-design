@@ -9,7 +9,7 @@ export const IMAGE_PREFIX = `${CONFIG.supabaseUrl}/storage/v1/object/public/stud
 // Only show images from the studio bucket.
 export const safeImage = (url) => (typeof url === 'string' && url.startsWith(IMAGE_PREFIX) ? url : null);
 
-const fromSample = (p) => ({ slug: p.slug, title: p.title, kind: p.kind, year: p.year, summary: p.text, body: '', cover_url: null, gallery: [], sample: p });
+const fromSample = (p) => ({ slug: p.slug, title: p.title, kind: p.kind, year: p.year, summary: p.text, content: [], cover_url: null, sample: p });
 
 async function get(query) {
   const res = await fetch(`${REST}?${query}`, { headers: HEADERS });
