@@ -165,6 +165,7 @@ export class TreeScene {
     const ty = THREE.MathUtils.lerp(3.05, this.focusY, this.zoom);
     let camY = ty + 0.35 + 0.4 * (1 - this.zoom);
     let lookY = ty;
+    let nearClip = 0.1;
     if (this.closeSlot && this.closeup > 0.001) {
       // Close-up: stop just in front of the ornament, and aim a little below it so it sits in the
       // upper part of the screen, clear of the note card.
@@ -178,6 +179,21 @@ export class TreeScene {
       camY = THREE.MathUtils.lerp(camY, bodyY + 0.05, c);
       // Aim below the ornament so it sits in the upper third, clear of the note card.
       lookY = THREE.MathUtils.lerp(lookY, bodyY - 0.42 * d * tan, c);
+      // Needles and lights between the camera and the ornament would cover it, so the close-up
+      // moves the near clipping plane up to just in front of the ornament.
+      nearClip = THREE.MathUtils.lerp(0.1, d - 0.26, c * c);
+    }
+    // Clear the needles in front of the ornament in close-up.
+    const focus = this.tree.focus;
+    if (this.closeSlot && this.closeup > 0.02) {
+      const p = this.closeSlot.position;
+      this.treeGroup.updateMatrixWorld();
+      focus.center.value.set(p.x, p.y - 0.3, p.z).applyMatrix4(this.treeGroup.matrixWorld);
+      focus.radius.value = 0.2 * this.closeup;
+    } else focus.radius.value = 0;
+    if (Math.abs(this.camera.near - nearClip) > 1e-4) {
+      this.camera.near = nearClip;
+      this.camera.updateProjectionMatrix();
     }
     this.camera.position.set(0, camY, dist);
     this.camera.lookAt(0, lookY, 0);
