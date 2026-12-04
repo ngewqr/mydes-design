@@ -1,10 +1,11 @@
 // Project editor for the studio website (/admin/projects.html). Sign-in is handled by
 // /admin/auth.js; every change is checked in the database (supabase/studio.sql).
 import { CONFIG } from '/js/config.js';
-import { STUDIO } from '/studio/shared/content.js';
 import { HEADERS, requireSession, rpc, signOut, toast, token } from '/admin/auth.js';
 
 await requireSession();
+// Suggestions for the Category field (the same as the services on the studio site).
+const CATEGORIES = ['Packaging', 'Branding', 'Design', 'Styling', 'Characters'];
 const $ = (id) => document.getElementById(id);
 let projects = [];
 let editing = null; // the project being edited (a copy)
@@ -173,7 +174,7 @@ function closeEditor() {
 function updateViewLink() {
   const live = editing && editing.id && editing.published;
   $('viewLink').hidden = !live;
-  if (live) $('viewLink').href = `/studio/project.html?p=${encodeURIComponent(editing.slug)}`;
+  if (live) $('viewLink').href = `/project?p=${encodeURIComponent(editing.slug)}`;
 }
 
 function updateCount() {
@@ -428,5 +429,5 @@ $('sizeGuide').replaceChildren(
   }),
   el('li', null, GENERAL)
 );
-$('kinds').replaceChildren(...STUDIO.services.map((s) => Object.assign(document.createElement('option'), { value: s })));
+$('kinds').replaceChildren(...CATEGORIES.map((s) => Object.assign(document.createElement('option'), { value: s })));
 addEventListener('beforeunload', (e) => { if (uploading > 0) e.preventDefault(); });

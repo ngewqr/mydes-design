@@ -26,6 +26,8 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
+| `studio/` | MYDES studio website: home (`index.html`), project pages (`project?p=…`), shared styles and scripts. Built for the site root; it lives in `/studio` until the tree moves to `/christmas2026` |
+| `404.html` | Page-not-found page in the studio style |
 | `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
 | `supabase/admin.sql`, `supabase/passkeys.sql`, `supabase/functions/admin-auth` | Admin functions, passkey sign-in and sessions |
 

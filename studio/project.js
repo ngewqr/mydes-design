@@ -101,7 +101,7 @@ async function render() {
   const at = list.findIndex((x) => x.slug === p.slug);
   if (list.length > 1 && at >= 0) {
     const next = list[(at + 1) % list.length];
-    $('next').href = `project.html?p=${encodeURIComponent(next.slug)}`;
+    $('next').href = `project?p=${encodeURIComponent(next.slug)}`;
     $('nextTitle').textContent = next.title;
     $('next').hidden = false;
   }

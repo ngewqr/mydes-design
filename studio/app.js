@@ -33,7 +33,7 @@ listProjects().then(({ real, projects }) => {
   $('grid').replaceChildren(...projects.map((p) => {
     const li = document.createElement('li');
     const a = document.createElement('a');
-    a.href = `project.html?p=${encodeURIComponent(p.slug)}`;
+    a.href = `project?p=${encodeURIComponent(p.slug)}`;
     const thumb = document.createElement('div');
     thumb.className = 'thumb';
     const src = safeImage(p.cover_url);

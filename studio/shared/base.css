@@ -1,5 +1,5 @@
-/* Shared tokens for the studio concept mock-ups. */
-@font-face { font-family: 'Urbanist'; src: url('../../assets/fonts/Urbanist-Medium.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+/* Shared styles for the MYDES studio site. */
+@font-face { font-family: 'Urbanist'; src: url('/assets/fonts/Urbanist-Medium.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 :root {
   --paper: #F5F1EA;
   --ink: #1A1916;
@@ -14,6 +14,6 @@ html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 ::selection { background: var(--ink); color: var(--paper); }
-.mini-logo { display: block; width: 92px; aspect-ratio: 635 / 200; background: var(--ink); -webkit-mask: url('../../assets/mydes-logo.png') center / contain no-repeat; mask: url('../../assets/mydes-logo.png') center / contain no-repeat; }
+.mini-logo { display: block; width: 92px; aspect-ratio: 635 / 200; background: var(--ink); -webkit-mask: url('/assets/mydes-logo.png') center / contain no-repeat; mask: url('/assets/mydes-logo.png') center / contain no-repeat; }
 .sample { font-size: 11px; letter-spacing: .02em; color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
