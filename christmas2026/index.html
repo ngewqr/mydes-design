@@ -16,25 +16,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
 <link rel="preload" href="/assets/fonts/Urbanist-Medium.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/css/style.css?v=202612040457">
+<link rel="stylesheet" href="/css/style.css?v=202612040612">
 <script type="importmap">
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-    "/admin/auth.js": "/admin/auth.js?v=202612040457",
-    "/admin/home.js": "/admin/home.js?v=202612040457",
-    "/admin/ornaments.js": "/admin/ornaments.js?v=202612040457",
-    "/admin/projects.js": "/admin/projects.js?v=202612040457",
-    "/js/app.js": "/js/app.js?v=202612040457",
-    "/js/config.js": "/js/config.js?v=202612040457",
-    "/js/ornaments.js": "/js/ornaments.js?v=202612040457",
-    "/js/paint.js": "/js/paint.js?v=202612040457",
-    "/js/preview.js": "/js/preview.js?v=202612040457",
-    "/js/room.js": "/js/room.js?v=202612040457",
-    "/js/scene.js": "/js/scene.js?v=202612040457",
-    "/js/store.js": "/js/store.js?v=202612040457",
-    "/js/tree.js": "/js/tree.js?v=202612040457"
+    "/admin/auth.js": "/admin/auth.js?v=202612040612",
+    "/admin/home.js": "/admin/home.js?v=202612040612",
+    "/admin/ornaments.js": "/admin/ornaments.js?v=202612040612",
+    "/admin/projects.js": "/admin/projects.js?v=202612040612",
+    "/js/app.js": "/js/app.js?v=202612040612",
+    "/js/config.js": "/js/config.js?v=202612040612",
+    "/js/music.js": "/js/music.js?v=202612040612",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612040612",
+    "/js/paint.js": "/js/paint.js?v=202612040612",
+    "/js/preview.js": "/js/preview.js?v=202612040612",
+    "/js/room.js": "/js/room.js?v=202612040612",
+    "/js/scene.js": "/js/scene.js?v=202612040612",
+    "/js/store.js": "/js/store.js?v=202612040612",
+    "/js/tree.js": "/js/tree.js?v=202612040612"
   }
 }
 </script>
@@ -51,6 +52,11 @@
   <button id="cityBtn" class="chip city" type="button" aria-label="Window view: Melbourne CBD. Tap to change the view.">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l4-2v13M9 21V4h6v17M15 21V9l4 2v10"/></svg>
     <span>Melbourne CBD</span>
+  </button>
+
+  <button id="musicBtn" class="chip music" type="button" aria-pressed="false" aria-label="Play Christmas music" title="Play music">
+    <svg class="icon-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+    <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
   </button>
 
   <button id="zoomBtn" class="chip zoom" type="button">
@@ -182,6 +188,7 @@
   <div id="loading" class="loading"><img class="logo" src="/assets/mydes-logo.png" width="635" height="200" alt="MYDES"><p>Lighting the tree</p></div>
   <noscript><p class="noscript">This tree needs JavaScript and WebGL to show.</p></noscript>
 </main>
-<script type="module" src="/js/app.js?v=202612040457"></script>
+<script type="module" src="/js/app.js?v=202612040612"></script>
+<script type="module" src="/js/music.js?v=202612040612"></script>
 </body>
 </html>

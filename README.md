@@ -34,6 +34,10 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
 | `supabase/admin.sql`, `supabase/passkeys.sql`, `supabase/functions/admin-auth` | Admin functions, passkey sign-in and sessions |
 
+## Music
+
+`/christmas2026/` plays "Christmas Music" by AtlasAudio (Pixabay, item 640694, Pixabay Content License) from `assets/christmas-music.mp3`, re-encoded to 96 kbps and levelled to about -18 LUFS. `js/music.js` tries to start it when the page opens. Browsers block sound until the visitor interacts, so it then starts on the first tap, drag or key press. The speaker button turns it off, and that choice is remembered on the device.
+
 ## Backend
 
 Supabase project `mydes-tree` (ref `grjwmcjbyfbdjndjqpsw`, Singapore).
