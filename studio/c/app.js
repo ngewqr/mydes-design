@@ -1,8 +1,9 @@
 // Concept C: the page is a field of pixels. They gather into the logo, then into a picture
 // for each service as you scroll, and scatter when the cursor comes close.
 import { LOGO, tintedLogo } from '../shared/logo.js';
-import { STUDIO, PROJECTS } from '../shared/content.js';
+import { STUDIO } from '../shared/content.js';
 import { cover } from '../shared/art.js';
+import { listProjects, safeImage } from '../shared/projects.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,26 +30,36 @@ $('services').replaceChildren(...SERVICES.map(([shape, title, text], i) => {
   s.querySelector('p').textContent = text;
   return s;
 }));
-$('grid').replaceChildren(...PROJECTS.map((p) => {
-  const li = document.createElement('li');
-  li.innerHTML = `<button type="button"><div class="thumb">${cover(p, 800, 600)}</div><div class="meta"><span></span><span></span></div></button>`;
-  li.querySelector('.meta span').textContent = p.title;
-  li.querySelector('.meta span:last-child').textContent = p.kind;
-  li.querySelector('button').addEventListener('click', () => openCard(p));
-  return li;
-}));
-
-function openCard(p) {
-  $('cCover').innerHTML = cover(p, 1000, 750);
-  $('cKind').textContent = `${p.kind} · ${p.year} · sample project`;
-  $('cTitle').textContent = p.title;
-  $('cBody').textContent = p.text;
-  $('cardWrap').hidden = false;
-  $('cClose').focus();
-}
-$('cClose').addEventListener('click', () => { $('cardWrap').hidden = true; });
-$('cardWrap').addEventListener('click', (e) => { if (e.target === $('cardWrap')) $('cardWrap').hidden = true; });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('cardWrap').hidden = true; });
+// The work grid: published projects from the editor, or the samples until there are any.
+listProjects().then(({ real, projects }) => {
+  document.querySelector('.work .sample').hidden = real;
+  $('grid').replaceChildren(...projects.map((p) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = `project.html?p=${encodeURIComponent(p.slug)}`;
+    const thumb = document.createElement('div');
+    thumb.className = 'thumb';
+    const src = safeImage(p.cover_url);
+    if (src) {
+      const img = new Image();
+      img.src = src;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      thumb.append(img);
+    } else if (p.sample) thumb.innerHTML = cover(p.sample, 800, 600);
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const t = document.createElement('span');
+    t.textContent = p.title;
+    const k = document.createElement('span');
+    k.textContent = p.kind || '';
+    meta.append(t, k);
+    a.append(thumb, meta);
+    li.append(a);
+    return li;
+  }));
+});
 
 // ---------- Shapes, sampled into points ----------
 const canvas = $('field');
