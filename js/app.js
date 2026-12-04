@@ -103,6 +103,7 @@ function setView(view) {
   $('bar').hidden = placing || view === 'note';
   $('zoomBtn').hidden = placing;
   $('cityBtn').hidden = placing;
+  $('musicBtn').hidden = placing;
   if (view === 'editor') preview.start();
   else preview.stop();
   if (sheetOpen) $('sheet').scrollTop = 0;
