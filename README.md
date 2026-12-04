@@ -26,7 +26,8 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
-| `admin.html`, `js/admin.js`, `supabase/admin.sql` | PIN-protected list of every ornament, with hide, delete and CSV download |
+| `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
+| `supabase/admin.sql`, `supabase/passkeys.sql`, `supabase/functions/admin-auth` | Admin functions, passkey sign-in and sessions |
 
 ## Backend
 
@@ -37,7 +38,7 @@ Supabase project `mydes-tree` (ref `grjwmcjbyfbdjndjqpsw`, Singapore).
 - `ornament-images` bucket: public; images only; 1 MB per file.
 - At most 30 new ornaments per minute across the whole site.
 
-The anon key in `js/config.js` is public by design; the security rules above limit what it can do. To review ornaments, open `https://bymydes.com/admin.html` and enter the PIN. The PIN is stored only as a hash in the database; after 10 wrong PINs in 15 minutes the page refuses all attempts until the window passes. A forgotten PIN can be reset with the query at the end of `supabase/admin.sql`.
+The anon key in `js/config.js` is public by design; the security rules above limit what it can do. The admin area is at `https://bymydes.com/admin/`. Sign in with a passkey (Face ID, Touch ID, a fingerprint or the device PIN) or, while it is turned on, the admin PIN. Signing in gives a 12-hour token kept for that browser tab only. New people or devices get a one-time invite code (valid 48 hours) from "People and devices". Once everyone has a passkey, PIN sign-in can be turned off there. The PIN is stored only as a hash in the database; after 10 wrong PINs in 15 minutes PIN sign-in refuses all attempts until the window passes (passkeys still work). A forgotten PIN can be reset with the query at the end of `supabase/admin.sql`.
 
 Note: free Supabase projects pause after 7 days without activity. Upgrade the project, or visit the site at least weekly, to keep it running.
 
@@ -47,7 +48,7 @@ Serve the folder with any static web server and open it. Add `?demo` to the addr
 
 ## Releasing
 
-Run `python3 tools/bump-version.py` before committing a change to any script or stylesheet. It gives the files new `?v=` addresses in `index.html` and `admin.html`, so visitors get the update on their next load instead of a cached copy (GitHub Pages lets browsers reuse files for 10 minutes).
+Run `python3 tools/bump-version.py` before committing a change to any script or stylesheet. It gives the files new `?v=` addresses in `index.html` and the `admin/` pages, so visitors get the update on their next load instead of a cached copy (GitHub Pages lets browsers reuse files for 10 minutes).
 
 ## Hosting
 

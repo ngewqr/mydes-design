@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>MYDES · Ornaments</title>
+<meta name="theme-color" content="#0F1526">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l3 6h-6z' fill='%23D9B45E'/%3E%3Cpath d='M16 7l9 13H7z' fill='%2324563C'/%3E%3Cpath d='M16 13l11 14H5z' fill='%231E4A33'/%3E%3Crect x='14' y='27' width='4' height='4' fill='%235C3A26'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css?v=202612040359">
+<link rel="stylesheet" href="/admin/ornaments.css?v=202612040359">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "/admin/auth.js": "/admin/auth.js?v=202612040359",
+    "/admin/home.js": "/admin/home.js?v=202612040359",
+    "/admin/ornaments.js": "/admin/ornaments.js?v=202612040359",
+    "/admin/projects.js": "/admin/projects.js?v=202612040359",
+    "/js/app.js": "/js/app.js?v=202612040359",
+    "/js/config.js": "/js/config.js?v=202612040359",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612040359",
+    "/js/paint.js": "/js/paint.js?v=202612040359",
+    "/js/preview.js": "/js/preview.js?v=202612040359",
+    "/js/room.js": "/js/room.js?v=202612040359",
+    "/js/scene.js": "/js/scene.js?v=202612040359",
+    "/js/store.js": "/js/store.js?v=202612040359",
+    "/js/tree.js": "/js/tree.js?v=202612040359"
+  }
+}
+</script>
+</head>
+<body class="admin">
+<main class="admin-main">
+  <header class="admin-head">
+    <img class="logo" src="/assets/mydes-logo.png" width="635" height="200" alt="MYDES">
+    <h1>Ornament list</h1>
+  </header>
+
+  <section id="listView">
+    <div class="toolbar">
+      <p id="summary" class="muted"></p>
+      <div id="filters" class="segment" role="radiogroup" aria-label="Show">
+        <button class="seg sm" type="button" role="radio" aria-checked="true" data-filter="all">All</button>
+        <button class="seg sm" type="button" role="radio" aria-checked="false" data-filter="visible">On the tree</button>
+        <button class="seg sm" type="button" role="radio" aria-checked="false" data-filter="reported">Reported</button>
+        <button class="seg sm" type="button" role="radio" aria-checked="false" data-filter="hidden">Hidden</button>
+      </div>
+      <div class="row">
+        <button id="refreshBtn" class="btn tonal sm" type="button">Refresh</button>
+        <button id="exportBtn" class="btn tonal sm" type="button">Download CSV</button>
+        <a class="btn tonal sm" href="/admin/">Admin home</a>
+        <button id="signOutBtn" class="btn tonal sm" type="button">Sign out</button>
+      </div>
+    </div>
+    <p id="listError" class="error" role="alert" hidden></p>
+    <ul id="list" class="o-list"></ul>
+    <p id="empty" class="muted center" hidden>No ornaments here yet.</p>
+
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/admin/ornaments.js?v=202612040359"></script>
+</body>
+</html>

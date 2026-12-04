@@ -1,4 +1,4 @@
-/* Ornament list page (admin.html). Builds on the tokens in style.css. */
+/* Ornament list (/admin/ornaments.html). Builds on the tokens in /css/style.css. */
 body.admin { overflow: auto; min-height: 100%; }
 .admin-main { width: min(860px, 100%); margin: 0 auto; padding: 32px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
 .admin-head { text-align: center; }

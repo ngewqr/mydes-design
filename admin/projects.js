@@ -1,35 +1,15 @@
-// Project editor for the studio website. The PIN is checked in the database (supabase/studio.sql)
-// and kept only in memory on this page.
-import { CONFIG } from '../../js/config.js';
-import { STUDIO } from './content.js';
+// Project editor for the studio website (/admin/projects.html). Sign-in is handled by
+// /admin/auth.js; every change is checked in the database (supabase/studio.sql).
+import { CONFIG } from '/js/config.js';
+import { STUDIO } from '/studio/shared/content.js';
+import { HEADERS, requireSession, rpc, signOut, toast, token } from '/admin/auth.js';
 
+await requireSession();
 const $ = (id) => document.getElementById(id);
-const HEADERS = { apikey: CONFIG.supabaseAnonKey, Authorization: `Bearer ${CONFIG.supabaseAnonKey}` };
-let pin = '';
 let projects = [];
 let editing = null; // the project being edited (a copy)
 let slugTouched = false;
 let uploading = 0;
-
-async function rpc(name, body) {
-  const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${name}`, {
-    method: 'POST',
-    headers: { ...HEADERS, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pin, ...body })
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((data && data.message) || 'The server did not answer. Try again.');
-  if (data && data.error) throw new Error(data.error);
-  return data;
-}
-
-function toast(text) {
-  const t = $('toast');
-  t.textContent = text;
-  t.classList.add('show');
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2400);
-}
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -41,7 +21,7 @@ const el = (tag, cls, text) => {
 const slugify = (s) =>
   s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 
-// ---------- Images: shrink in the browser, then upload through the PIN-checked function ----------
+// ---------- Images: shrink in the browser, then upload through the sign-in-checked function ----------
 async function shrink(file) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new Error('That file could not be read as an image.');
@@ -61,7 +41,7 @@ async function shrink(file) {
 
 async function upload(file) {
   const fd = new FormData();
-  fd.append('pin', pin);
+  fd.append('pin', token());
   const { blob, w, h } = await shrink(file);
   fd.append('file', blob, file.name);
   const res = await fetch(`${CONFIG.supabaseUrl}/functions/v1/studio-upload`, { method: 'POST', headers: HEADERS, body: fd });
@@ -156,7 +136,6 @@ async function move(i, d) {
 function showListError(msg) {
   $('listError').textContent = msg;
   $('listError').hidden = false;
-  if (/PIN/.test(msg)) lock();
 }
 
 // ---------- Editor ----------
@@ -194,7 +173,7 @@ function closeEditor() {
 function updateViewLink() {
   const live = editing && editing.id && editing.published;
   $('viewLink').hidden = !live;
-  if (live) $('viewLink').href = `c/project.html?p=${encodeURIComponent(editing.slug)}`;
+  if (live) $('viewLink').href = `/studio/c/project.html?p=${encodeURIComponent(editing.slug)}`;
 }
 
 function updateCount() {
@@ -365,7 +344,6 @@ document.querySelectorAll('.drop').forEach(wireDrop);
 function showEdError(msg) {
   $('edError').textContent = msg;
   $('edError').hidden = false;
-  if (/PIN/.test(msg)) lock();
 }
 
 // Drops empty blocks and trims text before saving.
@@ -437,40 +415,9 @@ $('deleteBtn').addEventListener('click', async () => {
 
 $('newBtn').addEventListener('click', () => openEditor(null));
 
-// ---------- PIN ----------
-function lock() {
-  pin = '';
-  projects = [];
-  editing = null;
-  $('plist').replaceChildren();
-  $('listView').hidden = true;
-  $('editor').hidden = true;
-  $('lockBtn').hidden = true;
-  $('pinForm').hidden = false;
-  $('pinInput').value = '';
-  $('pinInput').focus();
-}
-$('lockBtn').addEventListener('click', lock);
+$('signOutBtn').addEventListener('click', signOut);
 
-$('pinForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const btn = $('pinForm').querySelector('button');
-  btn.disabled = true;
-  $('pinError').hidden = true;
-  pin = $('pinInput').value.trim();
-  try {
-    await load();
-    $('pinForm').hidden = true;
-    $('listView').hidden = false;
-    $('lockBtn').hidden = false;
-  } catch (err) {
-    pin = '';
-    $('pinError').textContent = err.message;
-    $('pinError').hidden = false;
-  } finally {
-    btn.disabled = false;
-  }
-});
+load().then(() => { $('listView').hidden = false; }).catch((e) => showListError(e.message));
 
 $('coverSize').replaceWith(Object.assign(sizeLine('cover'), { id: 'coverSize' }));
 $('sizeGuide').replaceChildren(

@@ -12,10 +12,8 @@ body.scrolled .top .mini-logo { opacity: 1; }
 
 section { min-height: 100vh; min-height: 100svh; position: relative; padding: 110px clamp(16px, 6vw, 80px) 60px; }
 .hero { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12vh; text-align: center; }
-.tagline { margin: 0 0 10px; font-weight: 500; font-size: clamp(26px, 3.6vw, 44px); letter-spacing: -0.02em; line-height: 1.1; opacity: 0; transform: translateY(10px); transition: opacity 1.2s var(--ease), transform 1.2s var(--ease); }
-body.ready .tagline { opacity: 1; transform: none; }
-.line { margin: 0; max-width: 34ch; font-size: clamp(17px, 2.1vw, 21px); line-height: 1.45; color: var(--mute); opacity: 0; transition: opacity 1.2s var(--ease); }
-body.ready .line { opacity: 1; }
+.tagline { position: absolute; bottom: 52px; left: 0; right: 0; margin: 0; font-weight: 500; font-size: 16px; letter-spacing: .01em; line-height: 1.2; color: var(--ink); opacity: 0; transform: translateY(6px); transition: opacity 1.2s var(--ease), transform 1.2s var(--ease); }
+body.ready .tagline { opacity: .78; transform: none; }
 .scroll-cue { position: absolute; bottom: 28px; margin: 0; font-size: 12px; letter-spacing: .08em; color: var(--mute); animation: bob 2.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(5px); } }
 

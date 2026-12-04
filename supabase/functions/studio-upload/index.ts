@@ -1,5 +1,5 @@
 // Uploads one image for a studio project, after checking the admin PIN.
-// Called from /studio/admin.html with multipart form data: pin, file.
+// Called from /admin/projects.html with multipart form data: pin, file.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const CORS = {

@@ -13,7 +13,6 @@ const SERVICES = STUDIO.pitches;
 
 // ---------- Page content ----------
 $('tagline').textContent = STUDIO.tagline;
-$('line').textContent = STUDIO.line;
 $('workTitle').textContent = STUDIO.workTitle;
 $('contactLead').textContent = STUDIO.contactLead;
 $('email').textContent = STUDIO.email;

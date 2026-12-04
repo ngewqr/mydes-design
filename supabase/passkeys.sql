@@ -1,0 +1,28 @@
+-- Passkey sign-in for the admin area (bymydes.com/admin/). Applied as migrations
+-- "admin_passkeys", "admin_pin_sign_in" and "admin_pin_status"; the full text is in
+-- supabase_migrations.schema_migrations in the project.
+--
+-- Tables (public schema, RLS on, no access for anon/authenticated; only the admin-auth edge
+-- function, which uses the service role, reads or writes them):
+--   admin_passkeys    one row per person and device: credential id, public key, counter
+--   admin_sessions    sign-in tokens, stored only as SHA-256 hashes; 12 hours; passkey_id is
+--                     null for a PIN sign-in. Removing a passkey ends its sessions.
+--   admin_challenges  one-use WebAuthn challenges, 5 minutes
+--   admin_invites     one-use invite codes (hashed), 48 hours
+-- private.admin_pin.enabled turns PIN sign-in on or off.
+--
+-- private.check_pin(pin) accepts a valid session token first (so wrong-PIN lockouts never block
+-- passkey users), then the PIN if PIN sign-in is on. Every admin function passes `pin` to it, so
+-- they all accept a session token.
+--
+-- Functions (anon may call; each checks private.check_pin):
+--   admin_pin_sign_in(pin)               PIN -> { token, expires_at }
+--   admin_pin_status()                   { enabled }  (no check; lets the page hide the PIN form)
+--   admin_access(pin)                    who is signed in, passkeys, open invites, PIN on/off
+--   admin_invite(pin, name)              { code 'XXXXX-XXXXX', expires_at }
+--   admin_remove_passkey(pin, passkey)   refuses to remove the last passkey while the PIN is off
+--   admin_set_pin_enabled(pin, enabled)  needs a passkey before turning off; off ends PIN sessions
+--   admin_sign_out(pin)                  ends this session
+--
+-- Emergency: if every passkey is lost while the PIN is off, turn the PIN back on in the SQL editor:
+--   update private.admin_pin set enabled = true where id = 1;

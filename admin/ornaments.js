@@ -1,11 +1,13 @@
-// Ornament list page: every ornament on the tree, behind a PIN.
-// The PIN is checked inside the database (supabase/admin.sql); this page only keeps it in memory.
-import { CONFIG } from './config.js';
-import { KIND_LABEL, SHAPES } from './ornaments.js';
-import { OrnamentPreview } from './preview.js';
+// Ornament list (/admin/ornaments.html): every ornament on the tree. Sign-in is handled by
+// /admin/auth.js; every change is checked inside the database (supabase/admin.sql).
+import { CONFIG } from '/js/config.js';
+import { KIND_LABEL, SHAPES } from '/js/ornaments.js';
+import { OrnamentPreview } from '/js/preview.js';
+import { requireSession, rpc, signOut, toast } from '/admin/auth.js';
+
+await requireSession();
 
 const $ = (id) => document.getElementById(id);
-let pin = '';
 let rows = [];
 let filter = 'all';
 let preview = null;
@@ -26,30 +28,6 @@ function cropCentre(dataUrl, part) {
     im.onerror = () => resolve(dataUrl);
     im.src = dataUrl;
   });
-}
-
-async function rpc(name, body) {
-  const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/rpc/${name}`, {
-    method: 'POST',
-    headers: {
-      apikey: CONFIG.supabaseAnonKey,
-      Authorization: `Bearer ${CONFIG.supabaseAnonKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ pin, ...body })
-  });
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((data && data.message) || 'The server did not answer. Try again.');
-  if (data && data.error) throw new Error(data.error);
-  return data;
-}
-
-function toast(text) {
-  const t = $('toast');
-  t.textContent = text;
-  t.classList.add('show');
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
 function kindLabel(r) {
@@ -199,17 +177,6 @@ async function remove(r, btn) {
 function showListError(msg) {
   $('listError').textContent = msg;
   $('listError').hidden = false;
-  if (/PIN/.test(msg)) lock();
-}
-
-function lock() {
-  pin = '';
-  rows = [];
-  $('list').replaceChildren();
-  $('listView').hidden = true;
-  $('pinForm').hidden = false;
-  $('pinInput').value = '';
-  $('pinInput').focus();
 }
 
 function exportCsv() {
@@ -229,25 +196,6 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-$('pinForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const btn = e.submitter || $('pinForm').querySelector('button');
-  btn.disabled = true;
-  $('pinError').hidden = true;
-  pin = $('pinInput').value.trim();
-  try {
-    await load();
-    $('pinForm').hidden = true;
-    $('listView').hidden = false;
-  } catch (err) {
-    pin = '';
-    $('pinError').textContent = err.message;
-    $('pinError').hidden = false;
-  } finally {
-    btn.disabled = false;
-  }
-});
-
 $('filters').addEventListener('click', (e) => {
   const b = e.target.closest('[data-filter]');
   if (!b) return;
@@ -258,26 +206,6 @@ $('filters').addEventListener('click', (e) => {
 
 $('refreshBtn').addEventListener('click', () => load().then(() => toast('Up to date.')).catch((e) => showListError(e.message)));
 $('exportBtn').addEventListener('click', exportCsv);
-$('lockBtn').addEventListener('click', lock);
+$('signOutBtn').addEventListener('click', signOut);
 
-$('changeForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const a = $('newPin').value.trim();
-  const b = $('newPin2').value.trim();
-  const msg = $('changeMsg');
-  msg.className = 'small';
-  if (a !== b) {
-    msg.textContent = 'The two PINs do not match.';
-    msg.classList.add('error');
-    return;
-  }
-  try {
-    await rpc('admin_change_pin', { new_pin: a });
-    pin = a;
-    $('changeForm').reset();
-    msg.textContent = 'PIN changed. Use the new one next time.';
-  } catch (err) {
-    msg.textContent = err.message;
-    msg.classList.add('error');
-  }
-});
+load().catch((e) => showListError(e.message));
