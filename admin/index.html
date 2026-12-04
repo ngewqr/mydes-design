@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>MYDES · Admin</title>
+<meta name="theme-color" content="#F5F1EA">
+<link rel="stylesheet" href="/studio/shared/base.css">
+<link rel="stylesheet" href="/admin/admin.css?v=202612040359">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "/admin/auth.js": "/admin/auth.js?v=202612040359",
+    "/admin/home.js": "/admin/home.js?v=202612040359",
+    "/admin/ornaments.js": "/admin/ornaments.js?v=202612040359",
+    "/admin/projects.js": "/admin/projects.js?v=202612040359",
+    "/js/app.js": "/js/app.js?v=202612040359",
+    "/js/config.js": "/js/config.js?v=202612040359",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612040359",
+    "/js/paint.js": "/js/paint.js?v=202612040359",
+    "/js/preview.js": "/js/preview.js?v=202612040359",
+    "/js/room.js": "/js/room.js?v=202612040359",
+    "/js/scene.js": "/js/scene.js?v=202612040359",
+    "/js/store.js": "/js/store.js?v=202612040359",
+    "/js/tree.js": "/js/tree.js?v=202612040359"
+  }
+}
+</script>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <span class="mini-logo" role="img" aria-label="MYDES"></span>
+    <span class="head-title">Admin</span>
+    <button class="btn quiet sm" id="signOutBtn" type="button" hidden>Sign out</button>
+  </header>
+
+  <!-- Signed out -->
+  <section class="panel signin" id="signin" hidden>
+    <h1>Sign in</h1>
+    <button class="btn" id="passkeyBtn" type="button">Sign in with a passkey</button>
+    <p class="hint" id="noPasskeys" hidden>This browser cannot use passkeys. Use the PIN, or open this page in Safari, Chrome or Edge.</p>
+    <p class="error" id="signinError" role="alert" hidden></p>
+
+    <div class="or" id="pinOr">or</div>
+    <form class="sub" id="pinForm" autocomplete="off">
+      <label for="pinInput">PIN</label>
+      <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <button class="btn quiet" type="submit">Sign in with the PIN</button>
+    </form>
+
+    <button class="linkish" id="setupLink" type="button">Have an invite code? Set up a passkey</button>
+    <form class="sub" id="inviteForm" autocomplete="off" hidden>
+      <p class="hint">Someone with access can make an invite code for you on this page, under "People and devices".</p>
+      <label for="inviteCode">Invite code</label>
+      <input id="inviteCode" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGH23" required>
+      <label for="inviteName">Your name and device</label>
+      <input id="inviteName" maxlength="60" placeholder="Mei, iPhone" required>
+      <button class="btn" type="submit">Set up a passkey</button>
+    </form>
+  </section>
+
+  <!-- Signed in -->
+  <section class="home" id="home" hidden>
+    <h1 id="hello">Welcome back</h1>
+    <div class="tiles" style="margin-top: 18px">
+      <a class="tile" href="/admin/projects.html"><strong>Projects</strong><span>Add and edit the work shown on the studio website.</span></a>
+      <a class="tile" href="/admin/ornaments.html"><strong>Ornaments</strong><span>Check, hide or delete ornaments on the Christmas tree.</span></a>
+    </div>
+  </section>
+
+  <section class="panel section" id="access" hidden>
+    <h2>People and devices</h2>
+    <p class="hint">Each passkey belongs to one person on one device and works with Face ID, Touch ID, a fingerprint or the device PIN. Remove a passkey to take away access.</p>
+    <p class="error" id="accessError" role="alert" hidden></p>
+    <ul class="people" id="people"></ul>
+
+    <div class="sub" id="addHere" hidden>
+      <p class="ok" id="addHereNote">You signed in with the PIN. Set up a passkey on this device so you no longer need it.</p>
+      <form class="inline" id="addHereForm" autocomplete="off">
+        <div class="field">
+          <label for="addHereName">Your name and device</label>
+          <input id="addHereName" maxlength="60" placeholder="Mei, MacBook" required>
+        </div>
+        <button class="btn" type="submit">Add a passkey on this device</button>
+      </form>
+    </div>
+
+    <details class="guide">
+      <summary>Invite someone, or add another device</summary>
+      <form class="inline" id="inviteMake" autocomplete="off" style="margin-top: 12px">
+        <div class="field">
+          <label for="inviteFor">Who is it for?</label>
+          <input id="inviteFor" maxlength="60" placeholder="Mei, iPhone" required>
+        </div>
+        <button class="btn quiet" type="submit">Make an invite code</button>
+      </form>
+      <div class="sub" id="inviteOut" hidden style="margin-top: 12px">
+        <p class="code" id="inviteCodeOut"></p>
+        <p class="hint">Send this code to them. On their device they open bymydes.com/admin, tap "Have an invite code?", and follow the steps. It works once, for 48 hours.</p>
+      </div>
+      <ul class="people" id="invites" style="margin-top: 12px"></ul>
+    </details>
+
+    <div class="switch-row">
+      <div>
+        <b>PIN sign-in</b>
+        <p class="hint" id="pinState"></p>
+      </div>
+      <button class="btn quiet sm" id="pinToggle" type="button"></button>
+    </div>
+
+    <details class="guide" id="pinChange">
+      <summary>Change the PIN</summary>
+      <form class="sub" id="changeForm" autocomplete="off" style="margin-top: 12px; max-width: 360px">
+        <label for="newPin">New PIN (at least 6 characters)</label>
+        <input id="newPin" type="password" inputmode="numeric" minlength="6" autocomplete="new-password" required>
+        <label for="newPin2">New PIN again</label>
+        <input id="newPin2" type="password" inputmode="numeric" minlength="6" autocomplete="new-password" required>
+        <p class="hint" id="changeMsg" role="status"></p>
+        <button class="btn quiet" type="submit">Save the new PIN</button>
+      </form>
+    </details>
+  </section>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/admin/home.js?v=202612040359"></script>
+</body>
+</html>
