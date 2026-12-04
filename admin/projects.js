@@ -173,7 +173,7 @@ function closeEditor() {
 function updateViewLink() {
   const live = editing && editing.id && editing.published;
   $('viewLink').hidden = !live;
-  if (live) $('viewLink').href = `/studio/c/project.html?p=${encodeURIComponent(editing.slug)}`;
+  if (live) $('viewLink').href = `/studio/project.html?p=${encodeURIComponent(editing.slug)}`;
 }
 
 function updateCount() {

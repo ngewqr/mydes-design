@@ -1,9 +1,9 @@
 // Concept C: the page is a field of pixels. They gather into the logo, then into a picture
 // for each service as you scroll, and scatter when the cursor comes close.
-import { LOGO, tintedLogo } from '../shared/logo.js';
-import { STUDIO } from '../shared/content.js';
-import { cover } from '../shared/art.js';
-import { listProjects, safeImage } from '../shared/projects.js';
+import { LOGO, tintedLogo } from './shared/logo.js';
+import { STUDIO } from './shared/content.js';
+import { cover } from './shared/art.js';
+import { listProjects, safeImage } from './shared/projects.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -1,7 +1,7 @@
 // One project, written like a short article: title, story, cover and gallery.
-import { cover } from '../shared/art.js';
-import { listProjects, getProject, safeImage } from '../shared/projects.js';
-import { inline } from '../shared/richtext.js';
+import { cover } from './shared/art.js';
+import { listProjects, getProject, safeImage } from './shared/projects.js';
+import { inline } from './shared/richtext.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
