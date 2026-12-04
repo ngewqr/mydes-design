@@ -15,8 +15,8 @@ export const STUDIO = {
     ['characters', 'Characters', 'Characters with a heartbeat.', 'Mascots with real personality, ready for cups, stickers, screens and merch, with a set of moods for every season.']
   ],
   workTitle: 'Work we are proud of',
-  contactLead: 'Got a brand, a box or a big idea? Let\'s make it together.',
-  email: 'hello@bymydes.com'
+  contactLead: 'Got an idea? Let\'s make it together!',
+  email: 'creative@bymydes.com'
 };
 
 export const PROJECTS = [

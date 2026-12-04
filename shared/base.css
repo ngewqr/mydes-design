@@ -1,0 +1,43 @@
+/* Shared styles for the MYDES studio site. */
+@font-face { font-family: 'Urbanist'; src: url('/assets/fonts/Urbanist-Medium.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+:root {
+  --paper: #F5F1EA;
+  --ink: #1A1916;
+  --mute: #8A847A;
+  --line: rgba(26, 25, 22, 0.12);
+  --accent: #E0743A;
+  --sans: 'Urbanist', system-ui, sans-serif;
+  --ease: cubic-bezier(.2, .7, .1, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+::selection { background: var(--ink); color: var(--paper); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.mini-logo { display: block; width: 92px; aspect-ratio: 635 / 200; background: var(--ink); -webkit-mask: url('/assets/mydes-logo.png') center / contain no-repeat; mask: url('/assets/mydes-logo.png') center / contain no-repeat; }
+.sample { font-size: 11px; letter-spacing: .02em; color: var(--mute); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* Announcement banner across the very top (shared/announce.js removes it after the season).
+   One colour: the Christmas tree page's night blue (#0F1526), cream type, square separators, and a light pixel snowfall. */
+.announce { --xmas: #0F1526; position: fixed; inset: 0 0 auto; height: 42px; z-index: 6; display: flex; align-items: center; overflow: hidden; background: var(--xmas); color: var(--paper); text-decoration: none; font-size: 14px; letter-spacing: .01em; }
+.announce::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22160%22%20height%3D%2284%22%20fill%3D%22%23F5F1EA%22%3E%3Crect%20x%3D%2282%22%20y%3D%2219%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%2212%22%20y%3D%229%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2246%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2264%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%229%22%20y%3D%2211%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%22107%22%20y%3D%228%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2270%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2272%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2257%22%20y%3D%2280%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%22149%22%20y%3D%227%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%22149%22%20y%3D%2250%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2256%22%20y%3D%225%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2234%22%20y%3D%2237%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%2236%22%20y%3D%2269%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%22146%22%20y%3D%2239%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%22146%22%20y%3D%2281%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2295%22%20y%3D%2212%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3C/svg%3E') 0 0 / 160px 84px repeat; animation: snow 9s linear infinite; }
+.announce-run { position: relative; flex: 1; min-width: 0; overflow: hidden; display: flex; -webkit-mask: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); mask: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+.announce-track { display: flex; align-items: center; flex: none; white-space: nowrap; animation: announce 50s linear infinite; }
+.announce-track span { padding: 0 20px; opacity: .82; }
+.announce-track .hl { opacity: 1; font-weight: 600; }
+.announce-track i { flex: none; width: 5px; height: 5px; background: var(--paper); opacity: .55; }
+.announce-cta { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; margin: 0 8px 0 4px; padding: 7px 16px; border-radius: 999px; background: var(--paper); color: var(--xmas); font-weight: 600; font-size: 13px; transition: background .3s, color .3s; }
+.announce-cta b { font-weight: 600; transition: transform .3s var(--ease); }
+@media (hover: hover) {
+  .announce:hover .announce-track { animation-play-state: paused; }
+  .announce:hover .announce-cta { background: #fff; }
+  .announce:hover .announce-cta b { transform: translateX(3px); }
+}
+.announce:focus-visible { outline: 2px solid var(--paper); outline-offset: -3px; }
+@keyframes announce { to { transform: translateX(-50%); } }
+@keyframes snow { to { background-position: 0 84px; } }
+@media (prefers-reduced-motion: reduce) { .announce-track, .announce::before { animation: none; } }
+@media (max-width: 480px) { .announce { font-size: 13px; } .announce-cta { padding: 7px 13px; } }
+html.has-announce .top { top: 42px; }
