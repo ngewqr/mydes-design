@@ -17,7 +17,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 
 | Path | Purpose |
 |---|---|
-| `index.html`, `css/style.css` | Page and interface |
+| `christmas2026/index.html`, `css/style.css` | Tree page and interface |
 | `js/app.js` | Interface controller: picker, editors, placement, notes |
 | `js/scene.js` | Renderer, bloom, camera, drag, pinch and tap handling |
 | `js/tree.js` | Procedural fir tree, lights, topper and ornament spots |
@@ -26,7 +26,9 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
-| `studio/` | MYDES studio website: home (`index.html`), project pages (`project?p=…`), shared styles and scripts. Built for the site root; it lives in `/studio` until the tree moves to `/christmas2026` |
+| `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/project?p=…`, shared styles and scripts. `shared/announce.js` runs the top banner that points to the tree and hides it after 6 Jan 2027 |
+| `christmas2026/index.html` | The communal Christmas tree page, at `bymydes.com/christmas2026/` (its scripts and styles stay in `js/` and `css/`) |
+| `studio/` | Redirects from the old `/studio` addresses |
 | `404.html` | Page-not-found page in the studio style |
 | `sitemap.xml`, `robots.txt`, `tools/build-sitemap.py`, `.github/workflows/sitemap.yml` | Sitemap of the home page and every published project, rebuilt daily and after each push |
 | `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
@@ -57,7 +59,7 @@ Serve the folder with any static web server and open it. Add `?demo` to the addr
 
 ## Releasing
 
-Run `python3 tools/bump-version.py` before committing a change to any script or stylesheet. It gives the files new `?v=` addresses in `index.html` and the `admin/` pages, so visitors get the update on their next load instead of a cached copy (GitHub Pages lets browsers reuse files for 10 minutes).
+Run `python3 tools/bump-version.py` before committing a change to any script or stylesheet. It gives the files new `?v=` addresses in `christmas2026/index.html` and the `admin/` pages, so visitors get the update on their next load instead of a cached copy (GitHub Pages lets browsers reuse files for 10 minutes).
 
 ## Hosting
 

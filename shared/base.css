@@ -18,3 +18,15 @@ button { font: inherit; color: inherit; }
 .mini-logo { display: block; width: 92px; aspect-ratio: 635 / 200; background: var(--ink); -webkit-mask: url('/assets/mydes-logo.png') center / contain no-repeat; mask: url('/assets/mydes-logo.png') center / contain no-repeat; }
 .sample { font-size: 11px; letter-spacing: .02em; color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* Announcement banner across the very top (shared/announce.js removes it after the season). */
+.announce { position: fixed; inset: 0 0 auto; height: 34px; z-index: 6; display: flex; align-items: center; overflow: hidden; background: var(--ink); color: var(--paper); text-decoration: none; font-size: 13px; letter-spacing: .02em; }
+.announce-track { display: flex; align-items: center; flex: none; white-space: nowrap; animation: announce 40s linear infinite; }
+.announce-track span { padding: 0 18px; }
+.announce-track i { width: 6px; height: 6px; background: var(--accent); flex: none; }
+.announce:hover .announce-track, .announce:focus-visible .announce-track { animation-play-state: paused; }
+@media (hover: hover) { .announce:hover { color: var(--accent); } }
+.announce:focus-visible { outline-offset: -3px; }
+@keyframes announce { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .announce-track { animation: none; } }
+html.has-announce .top { top: 34px; }

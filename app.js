@@ -1,4 +1,4 @@
-// Concept C: the page is a field of pixels. They gather into the logo, then into a picture
+// Studio home: the page is a field of pixels. They gather into the logo, then into a picture
 // for each service as you scroll, and scatter when the cursor comes close.
 import { LOGO, tintedLogo } from './shared/logo.js';
 import { STUDIO } from './shared/content.js';
@@ -30,9 +30,12 @@ $('services').replaceChildren(...SERVICES.map(([shape, name, hook, text], i) => 
   s.querySelector('p').textContent = text;
   return s;
 }));
-// The work grid: published projects from the editor, or the samples until there are any.
+// The work grid: published projects from the admin. The section and its menu link stay hidden
+// until at least one project is published.
 listProjects().then(({ real, projects }) => {
-  document.querySelector('.work .sample').hidden = real;
+  if (!real) return;
+  $('work').hidden = false;
+  $('workLink').hidden = false;
   $('grid').replaceChildren(...projects.map((p) => {
     const li = document.createElement('li');
     const a = document.createElement('a');

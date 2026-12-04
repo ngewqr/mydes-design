@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes sitemap.xml: the home page plus every published studio project, from Supabase.
+"""Writes sitemap.xml: the home page, the Christmas tree and every published studio project.
 
 Runs every day and after each push (.github/workflows/sitemap.yml), so projects published in
 the admin appear within a day. Run it by hand with:  python3 tools/build-sitemap.py
@@ -24,7 +24,7 @@ with urllib.request.urlopen(req, timeout=30) as res:
     projects = json.load(res)
 
 newest = max((p['updated_at'] for p in projects), default=None)
-entries = [(f'{SITE}/', newest, None)]
+entries = [(f'{SITE}/', newest, None), (f'{SITE}/christmas2026/', None, None)]
 entries += [(f"{SITE}/project?p={urllib.parse.quote(p['slug'])}", p['updated_at'], p.get('cover_url')) for p in projects]
 
 lines = [
