@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Window flowers · MYDES</title>
+<meta name="description" content="Fold red paper, cut a pattern and paste it on the MYDES window for Chinese New Year. Every paper-cut carries a wish.">
+<meta name="theme-color" content="#4A120D">
+<meta property="og:title" content="Window flowers 窗花">
+<meta property="og:description" content="Cut a paper-cut and paste it on the MYDES window for the Year of the Goat.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bymydes.com/cny2027/">
+<meta property="og:image" content="https://bymydes.com/assets/cny2027-share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Window flowers 窗花: a lattice window of red paper-cuts. bymydes.com/cny2027">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://bymydes.com/cny2027/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23D6281E'/%3E%3Cpath d='M16 6l3 10-3 10-3-10zM6 16l10-3 10 3-10 3z' fill='%23FFF1D0'/%3E%3C/svg%3E">
+<link rel="preload" href="/assets/fonts/Urbanist-Medium.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/css/cny.css?v=202612051644">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "/admin/auth.js": "/admin/auth.js?v=202612051644",
+    "/admin/home.js": "/admin/home.js?v=202612051644",
+    "/admin/ornaments.js": "/admin/ornaments.js?v=202612051644",
+    "/admin/papercuts.js": "/admin/papercuts.js?v=202612051644",
+    "/admin/projects.js": "/admin/projects.js?v=202612051644",
+    "/js/app.js": "/js/app.js?v=202612051644",
+    "/js/cny/app.js": "/js/cny/app.js?v=202612051644",
+    "/js/cny/cut.js": "/js/cny/cut.js?v=202612051644",
+    "/js/cny/editor.js": "/js/cny/editor.js?v=202612051644",
+    "/js/cny/store.js": "/js/cny/store.js?v=202612051644",
+    "/js/cny/wall.js": "/js/cny/wall.js?v=202612051644",
+    "/js/config.js": "/js/config.js?v=202612051644",
+    "/js/music.js": "/js/music.js?v=202612051644",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612051644",
+    "/js/paint.js": "/js/paint.js?v=202612051644",
+    "/js/preview.js": "/js/preview.js?v=202612051644",
+    "/js/room.js": "/js/room.js?v=202612051644",
+    "/js/scene.js": "/js/scene.js?v=202612051644",
+    "/js/store.js": "/js/store.js?v=202612051644",
+    "/js/tree.js": "/js/tree.js?v=202612051644"
+  }
+}
+</script>
+</head>
+<body>
+<main>
+  <canvas id="wall" class="wall" aria-label="A window filled with red paper-cuts. Drag to look around, pinch or scroll to zoom, tap a paper-cut to read its wish."></canvas>
+
+  <header class="top">
+    <a href="/" class="logo" aria-label="MYDES home"></a>
+    <div class="title">
+      <h1>Window flowers <span lang="zh">窗花</span></h1>
+      <p id="count" class="count">Loading the window…</p>
+    </div>
+    <button id="musicBtn" class="chip music" type="button" aria-pressed="false" data-src="/assets/cny-music.mp3" data-label="Chinese New Year music" aria-label="Play Chinese New Year music" title="Play music">
+      <svg class="icon-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </button>
+    <button id="lightsBtn" class="chip" type="button" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0012 3z"/></svg>
+      <span>Lights</span>
+    </button>
+  </header>
+
+  <section class="bar" aria-label="Actions">
+    <p class="hint">Drag to look around. Tap a paper-cut to read its wish.</p>
+    <button id="makeBtn" class="btn primary" type="button" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></svg>
+      <span>Make a paper-cut</span>
+    </button>
+  </section>
+
+  <!-- First visit -->
+  <section id="intro" class="sheet intro" hidden aria-labelledby="introTitle">
+    <h2 id="introTitle">Window flowers for the Year of the Goat</h2>
+    <p>At Chinese New Year, families paste red paper-cuts called <span lang="zh">窗花</span>, window flowers, on their windows to welcome good fortune.</p>
+    <p>Fold a sheet of red paper, cut a pattern, add a wish, and paste it on our window with everyone else's.</p>
+    <div class="actions">
+      <button id="introLook" class="btn" type="button">Look around</button>
+      <button id="introStart" class="btn primary" type="button">Start cutting</button>
+    </div>
+  </section>
+
+  <!-- Reading a paper-cut -->
+  <div id="scrim" class="scrim" hidden></div>
+  <section id="card" class="sheet card" hidden aria-labelledby="cardName">
+    <button id="cardClose" class="close" type="button" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <canvas id="cardArt" class="card-art" width="560" height="560" aria-hidden="true"></canvas>
+    <p id="cardWish" class="wish"></p>
+    <p class="by"><b id="cardName"></b> <span id="cardWhen"></span></p>
+    <div class="actions">
+      <button id="reportBtn" class="btn quiet" type="button">Report</button>
+      <button id="shareBtn" class="btn" type="button">Copy link</button>
+    </div>
+  </section>
+
+  <!-- Making a paper-cut -->
+  <section id="maker" class="maker" hidden aria-label="Make a paper-cut">
+    <header class="mk-head">
+      <button id="mkClose" class="close" type="button" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <ol class="steps" aria-label="Steps">
+        <li data-s="fold">Fold</li><li data-s="cut">Cut</li><li data-s="open">Unfold</li><li data-s="sign">Sign</li>
+      </ol>
+    </header>
+
+    <div class="mk-stage">
+      <canvas id="cutCanvas" class="cut-canvas" aria-label="Your sheet of red paper"></canvas>
+      <canvas id="thumb" class="thumb" width="160" height="160" hidden aria-label="Preview of the unfolded paper-cut"></canvas>
+      <p id="tip" class="tip" role="status"></p>
+    </div>
+
+    <div class="mk-panel" data-panel="fold">
+      <div class="opt">
+        <span>Paper</span>
+        <div class="seg" id="paperSeg">
+          <button type="button" data-v="round" aria-pressed="true">Round</button>
+          <button type="button" data-v="square" aria-pressed="false">Square</button>
+        </div>
+      </div>
+      <div class="opt">
+        <span>Fold into</span>
+        <div class="seg" id="foldSeg">
+          <button type="button" data-v="4" aria-pressed="false">4</button>
+          <button type="button" data-v="5" aria-pressed="false">5</button>
+          <button type="button" data-v="6" aria-pressed="false">6</button>
+          <button type="button" data-v="8" aria-pressed="true">8</button>
+        </div>
+      </div>
+      <button id="foldBtn" class="btn primary wide" type="button">Fold the paper</button>
+    </div>
+
+    <div class="mk-panel" data-panel="cut" hidden>
+      <div class="tools" id="tools" role="toolbar" aria-label="Cutting tools"></div>
+      <div class="row">
+        <div class="seg small" id="sizeSeg" aria-label="Shape size">
+          <button type="button" data-v="S" aria-pressed="false">S</button>
+          <button type="button" data-v="M" aria-pressed="true">M</button>
+          <button type="button" data-v="L" aria-pressed="false">L</button>
+        </div>
+        <button id="undoBtn" class="btn quiet sm" type="button" disabled>Undo</button>
+        <button id="clearBtn" class="btn quiet sm" type="button" disabled>Clear</button>
+        <button id="unfoldBtn" class="btn primary" type="button" disabled>Unfold</button>
+      </div>
+    </div>
+
+    <div class="mk-panel" data-panel="open" hidden>
+      <p class="lead">Happy with it?</p>
+      <div class="row">
+        <button id="moreBtn" class="btn" type="button">Keep cutting</button>
+        <button id="nextBtn" class="btn primary" type="button">Add your wish</button>
+      </div>
+    </div>
+
+    <form class="mk-panel" data-panel="sign" id="signForm" hidden autocomplete="off">
+      <label for="nameInput">Your name</label>
+      <input id="nameInput" maxlength="40" required placeholder="Mei, Melbourne">
+      <label for="wishInput">Your wish for the new year <span id="wishLeft" class="left">140</span></label>
+      <textarea id="wishInput" maxlength="140" rows="2" placeholder="Good health for my family"></textarea>
+      <p id="signError" class="error" role="alert" hidden></p>
+      <div class="row">
+        <button id="backBtn" class="btn" type="button">Back</button>
+        <button id="pasteBtn" class="btn primary" type="submit">Paste on the window</button>
+      </div>
+    </form>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</main>
+<script type="module" src="/js/cny/app.js?v=202612051644"></script>
+<script type="module" src="/js/music.js?v=202612051644"></script>
+</body>
+</html>

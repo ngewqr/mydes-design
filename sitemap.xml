@@ -6,4 +6,8 @@
   <url>
     <loc>https://bymydes.com/christmas2026/</loc>
   </url>
+  <url>
+    <loc>https://bymydes.com/cny2027/</loc>
+    <image:image><image:loc>https://bymydes.com/assets/cny2027-share.jpg</image:loc></image:image>
+  </url>
 </urlset>

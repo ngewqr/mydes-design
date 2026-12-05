@@ -1,0 +1,2 @@
+/* Paper-cut list (/admin/papercuts.html): the ornament list's layout, with lit-pane thumbnails. */
+.o-thumb.cut { background: radial-gradient(#FFF6DE, #F2D29A 75%); padding: 4px; }

@@ -34,6 +34,19 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
 | `supabase/admin.sql`, `supabase/passkeys.sql`, `supabase/functions/admin-auth` | Admin functions, passkey sign-in and sessions |
 
+## Chinese New Year 2027: Window flowers
+
+`/cny2027/` is a shared window of paper-cuts (窗花). Visitors fold red paper (4, 5, 6 or 8 ways), cut shapes freehand or with punches, unfold it, add a name and wish, and paste it into the next free pane. It is open to search engines and in the sitemap; the studio banner starts pointing to it on 13 January 2027.
+
+- `js/cny/cut.js`: the paper-cut format and renderer. A paper-cut is saved as its fold count plus its cuts; drawing repeats every cut 2n times (turned and mirrored).
+- `js/cny/editor.js`: the cutting tool. `js/cny/wall.js`: the window wall (24 panes per window; a new window appears when one fills). `js/cny/app.js`: the page.
+- `supabase/cny.sql`: tables `papercuts` and `papercut_reports`, with the same rules as the tree (anyone can add or report, three reports hide one, at most 30 a minute). The database checks every paper-cut's shape.
+- Add `?demo` to try it with this browser's storage instead of the real window.
+- Music: "Chinese Music" by HitsLab (Pixabay, item 625342), trimmed and levelled like the Christmas track (`assets/cny-music.mp3`). `js/music.js` serves both pages; each page names its track on the button (`data-src`).
+- Dates, all automatic: the studio banner switches from the tree to the window on 13 January (none between 7 and 13 January); the lights come on for everyone on New Year's Eve (5 February, from 6pm); after the Lantern Festival (closes 21 February 00:00 Melbourne) the page becomes a read-only archive and the database stops accepting new paper-cuts.
+- Moderation: `/admin/papercuts.html`, linked from the admin home.
+- Share image: `assets/cny2027-share.jpg` (1200×630).
+
 ## Music
 
 `/christmas2026/` plays "Christmas Music" by AtlasAudio (Pixabay, item 640694, Pixabay Content License) from `assets/christmas-music.mp3`, re-encoded to 96 kbps and levelled to about -18 LUFS. `js/music.js` tries to start it when the page opens. Browsers block sound until the visitor interacts, so it then starts on the first tap, drag or key press. The speaker button turns it off, and that choice is remembered on the device.

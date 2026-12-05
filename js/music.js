@@ -1,14 +1,17 @@
-// Background music for the Christmas tree page, behind a speaker button.
-// Track: "Christmas Music" by AtlasAudio, from Pixabay (pixabay.com, item 640694), used under the
-// Pixabay Content License. Re-encoded to 96 kbps and levelled to about -18 LUFS for background play.
+// Background music for the seasonal pages, behind a speaker button. Tracks, from Pixabay under the
+// Pixabay Content License, re-encoded to 96 kbps and levelled to about -18 LUFS for background play:
+//   /christmas2026/  "Christmas Music" by AtlasAudio (item 640694)
+//   /cny2027/        "Chinese Music" by HitsLab (item 625342)
 //
 // Music starts when the page opens. Browsers block sound until the visitor interacts with the
 // page, so when that happens it starts on the first tap, drag or key press instead. Turning it
 // off with the button is remembered, and it then stays off on later visits.
-const SRC = '/assets/christmas-music.mp3';
+const btn = document.getElementById('musicBtn');
+// Each page names its own track on the button: data-src, and data-label for screen readers.
+const SRC = btn.dataset.src || '/assets/christmas-music.mp3';
+const LABEL = btn.dataset.label || 'Christmas music';
 const KEY = 'mydes-music';
 const VOLUME = 0.55;
-const btn = document.getElementById('musicBtn');
 
 let audio = null;
 let playing = false;
@@ -21,7 +24,7 @@ function show(on) {
   playing = on;
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-pressed', String(on));
-  btn.setAttribute('aria-label', on ? 'Pause the music' : 'Play Christmas music');
+  btn.setAttribute('aria-label', on ? 'Pause the music' : `Play ${LABEL}`);
   btn.title = on ? 'Pause the music' : 'Play music';
 }
 

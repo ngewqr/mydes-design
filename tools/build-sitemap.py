@@ -24,7 +24,8 @@ with urllib.request.urlopen(req, timeout=30) as res:
     projects = json.load(res)
 
 newest = max((p['updated_at'] for p in projects), default=None)
-entries = [(f'{SITE}/', newest, None), (f'{SITE}/christmas2026/', None, None)]
+entries = [(f'{SITE}/', newest, None), (f'{SITE}/christmas2026/', None, None),
+           (f'{SITE}/cny2027/', None, f'{SITE}/assets/cny2027-share.jpg')]
 entries += [(f"{SITE}/project?p={urllib.parse.quote(p['slug'])}", p['updated_at'], p.get('cover_url')) for p in projects]
 
 lines = [
