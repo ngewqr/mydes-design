@@ -75,7 +75,7 @@ export class Wall {
   windows() {
     let top = -1;
     for (const p of this.rows.keys()) top = Math.max(top, p);
-    const next = this.nextFree();
+    const next = this.closed ? top : this.nextFree();
     return Math.max(1, Math.floor(Math.max(top, next) / PER) + 1);
   }
 
@@ -294,7 +294,7 @@ export class Wall {
           ctx.rotate((hash(row.id) - 0.5) * 0.2);
           ctx.drawImage(img, -size / 2, -size / 2, size, size);
           ctx.restore();
-        } else if (pane === next) {
+        } else if (pane === next && !this.closed) {
           ctx.strokeStyle = P.plus;
           ctx.lineWidth = 0.035;
           ctx.lineCap = 'round';

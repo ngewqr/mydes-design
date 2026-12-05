@@ -42,6 +42,11 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - `js/cny/editor.js`: the cutting tool. `js/cny/wall.js`: the window wall (24 panes per window; a new window appears when one fills). `js/cny/app.js`: the page.
 - `supabase/cny.sql`: tables `papercuts` and `papercut_reports`, with the same rules as the tree (anyone can add or report, three reports hide one, at most 30 a minute). The database checks every paper-cut's shape.
 - Add `?demo` to try it with this browser's storage instead of the real window.
+- Music: "Chinese Music" by HitsLab (Pixabay, item 625342), trimmed and levelled like the Christmas track (`assets/cny-music.mp3`). `js/music.js` serves both pages; each page names its track on the button (`data-src`).
+- Dates, all automatic: the studio banner switches from the tree to the window on 13 January (none between 7 and 13 January); the lights come on for everyone on New Year's Eve (5 February, from 6pm); after the Lantern Festival (closes 21 February 00:00 Melbourne) the page becomes a read-only archive and the database stops accepting new paper-cuts.
+- Moderation: `/admin/papercuts.html`, linked from the admin home.
+- Share image: `assets/cny2027-share.jpg` (1200×630).
+- On launch day: remove `noindex` from `cny2027/index.html` and add the page to `tools/build-sitemap.py`.
 
 ## Music
 

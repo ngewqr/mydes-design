@@ -44,4 +44,10 @@ button { font: inherit; color: inherit; }
 @keyframes snow { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 84px, 0); } }
 @media (prefers-reduced-motion: reduce) { .announce-track, .announce::before { animation: none; } }
 @media (max-width: 480px) { .announce { font-size: 13px; } .announce-cta { padding: 7px 13px; } }
+/* Chinese New Year: lacquer red with gold squares, no snow. */
+.announce.cny { --xmas: #8E1B12; }
+.announce.cny::before { display: none; }
+.announce.cny .announce-run::before { background: linear-gradient(90deg, var(--xmas), rgba(142, 27, 18, 0)); }
+.announce.cny .announce-run::after { background: linear-gradient(270deg, var(--xmas), rgba(142, 27, 18, 0)); }
+.announce.cny .announce-track i { background: #E7B04A; transform: rotate(45deg); }
 html.has-announce .top { top: 42px; }

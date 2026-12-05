@@ -111,3 +111,77 @@ revoke execute on function public.apply_papercut_report() from public, anon, aut
 
 -- Live updates for new paper-cuts.
 alter publication supabase_realtime add table public.papercuts;
+
+-- Added later (migration "cny2027_admin_and_close"):
+
+-- The window closes after the Lantern Festival; it stays online as an archive.
+drop policy "Anyone can paste a paper-cut" on public.papercuts;
+create policy "Anyone can paste a paper-cut until the window closes"
+  on public.papercuts for insert to anon, authenticated
+  with check (not hidden and report_count = 0 and now() < timestamptz '2027-02-21 00:00 Australia/Melbourne');
+
+-- Admin (bymydes.com/admin/papercuts.html). `pin` is a sign-in token or the PIN (private.check_pin).
+create or replace function public.admin_papercuts(pin text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  err text := private.check_pin(pin);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  return jsonb_build_object('papercuts', coalesce((
+    select jsonb_agg(to_jsonb(p) order by p.created_at desc) from public.papercuts p
+  ), '[]'::jsonb));
+end;
+$$;
+
+-- Hide or restore a paper-cut. Restoring clears its reports.
+create or replace function public.admin_papercut_hidden(pin text, papercut uuid, hide boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  err text := private.check_pin(pin);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  if hide then
+    update public.papercuts set hidden = true where id = papercut;
+  else
+    if exists (
+      select 1 from public.papercuts a join public.papercuts b on a.pane = b.pane
+       where a.id = papercut and b.id <> papercut and not b.hidden
+    ) then
+      return jsonb_build_object('error', 'Another paper-cut now fills that pane. Delete one of them instead.');
+    end if;
+    update public.papercuts set hidden = false, report_count = 0 where id = papercut;
+    delete from public.papercut_reports where papercut_id = papercut;
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+create or replace function public.admin_papercut_delete(pin text, papercut uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  err text := private.check_pin(pin);
+begin
+  if err is not null then return jsonb_build_object('error', err); end if;
+  delete from public.papercuts where id = papercut;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke execute on function public.admin_papercuts(text) from public;
+revoke execute on function public.admin_papercut_hidden(text, uuid, boolean) from public;
+revoke execute on function public.admin_papercut_delete(text, uuid) from public;
+grant execute on function public.admin_papercuts(text) to anon, authenticated;
+grant execute on function public.admin_papercut_hidden(text, uuid, boolean) to anon, authenticated;
+grant execute on function public.admin_papercut_delete(text, uuid) to anon, authenticated;

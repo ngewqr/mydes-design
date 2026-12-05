@@ -28,7 +28,7 @@ function toast(text) {
 // ---------- The window ----------
 const wall = new Wall($('wall'), {
   onPick: (row) => openCard(row),
-  onEmpty: (pane) => { if (pane === wall.nextFree()) openMaker(pane); }
+  onEmpty: (pane) => { if (!CLOSED && pane === wall.nextFree()) openMaker(pane); }
 });
 
 function insets() {
@@ -49,8 +49,13 @@ function setLights(on) {
   $('lightsBtn').setAttribute('aria-label', on ? 'Turn the lights off' : 'Turn the lights on');
   document.querySelector('meta[name="theme-color"]').content = on ? '#140504' : '#4A120D';
 }
-const hour = new Date().getHours();
-setLights(hour >= 19 || hour < 6);
+// Dates for the season, in the visitor's own time.
+const now = new Date();
+const CLOSED = now >= new Date('2027-02-21T00:00:00+11:00'); // after the Lantern Festival
+const NYE = (now.getFullYear() === 2027 && now.getMonth() === 1 &&
+  ((now.getDate() === 5 && now.getHours() >= 18) || (now.getDate() === 6 && now.getHours() < 2)));
+const hour = now.getHours();
+setLights(NYE || hour >= 19 || hour < 6);
 $('lightsBtn').addEventListener('click', () => setLights(!wall.lights));
 
 // ---------- Reading a paper-cut ----------
@@ -316,13 +321,23 @@ $('introStart').addEventListener('click', () => { store$(SEEN, '1'); openMaker()
       wall.focus = shared.pane;
       wall.flyTo(shared.pane, 1.7);
       openCard(shared);
-    } else if (!store$(SEEN)) {
+    } else if (!store$(SEEN) && !CLOSED) {
       $('intro').hidden = false;
     }
   } catch (e) {
     $('count').textContent = 'The window could not load. Refresh to try again.';
     return;
   }
-  $('makeBtn').disabled = false;
+  if (CLOSED) {
+    // The window stays online as an archive.
+    wall.closed = true;
+    wall.dirty();
+    $('makeBtn').hidden = true;
+    document.querySelector('.hint').textContent = 'The window closed after the Lantern Festival. Thank you for every wish.';
+    document.querySelector('.hint').classList.add('closed');
+  } else {
+    $('makeBtn').disabled = false;
+    if (NYE) toast('It is New Year’s Eve. The lights are on.');
+  }
   if (CONFIG && store.mode === 'local') $('count').textContent += ' (demo)';
 })();
