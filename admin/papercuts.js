@@ -20,6 +20,21 @@ function el(tag, cls, text) {
   return e;
 }
 
+const EMPTY = {
+  all: 'No paper-cuts yet.',
+  visible: 'Nothing on the window right now.',
+  reported: 'Nothing reported. Reported paper-cuts show up here.',
+  hidden: 'Nothing hidden.'
+};
+
+// "20 paper-cuts · 20 on the window · 0 reported", with the orange dot when something is reported.
+function summarize(total, on, reported) {
+  const s = $('summary');
+  s.replaceChildren();
+  if (reported) s.append(el('span', 'dot'));
+  s.append(`${total} paper-cut${total === 1 ? '' : 's'} · ${on} on the window · ${reported} reported`);
+}
+
 function visibleRows() {
   if (filter === 'visible') return rows.filter((r) => !r.hidden);
   if (filter === 'hidden') return rows.filter((r) => r.hidden);
@@ -35,9 +50,10 @@ function thumb(r) {
 function render() {
   const on = rows.filter((r) => !r.hidden).length;
   const reported = rows.filter((r) => r.report_count > 0).length;
-  $('summary').textContent = `${rows.length} paper-cut${rows.length === 1 ? '' : 's'} in total · ${on} on the window · ${reported} reported`;
+  summarize(rows.length, on, reported);
   const shown = visibleRows();
   $('empty').hidden = shown.length > 0;
+  $('empty').textContent = EMPTY[filter];
   $('list').replaceChildren(...shown.map((r) => {
     const li = el('li', `o-item${r.hidden ? ' is-hidden' : ''}`);
     const img = el('img', 'o-thumb cut');

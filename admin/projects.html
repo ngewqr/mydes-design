@@ -6,32 +6,32 @@
 <meta name="robots" content="noindex, nofollow">
 <title>MYDES · Projects</title>
 <meta name="theme-color" content="#F5F1EA">
-<link rel="stylesheet" href="/admin/admin.css?v=202612051644">
+<link rel="stylesheet" href="/admin/admin.css?v=202612051712">
 <script type="importmap">
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-    "/admin/auth.js": "/admin/auth.js?v=202612051644",
-    "/admin/home.js": "/admin/home.js?v=202612051644",
-    "/admin/ornaments.js": "/admin/ornaments.js?v=202612051644",
-    "/admin/papercuts.js": "/admin/papercuts.js?v=202612051644",
-    "/admin/projects.js": "/admin/projects.js?v=202612051644",
-    "/js/app.js": "/js/app.js?v=202612051644",
-    "/js/cny/app.js": "/js/cny/app.js?v=202612051644",
-    "/js/cny/cut.js": "/js/cny/cut.js?v=202612051644",
-    "/js/cny/editor.js": "/js/cny/editor.js?v=202612051644",
-    "/js/cny/store.js": "/js/cny/store.js?v=202612051644",
-    "/js/cny/wall.js": "/js/cny/wall.js?v=202612051644",
-    "/js/config.js": "/js/config.js?v=202612051644",
-    "/js/music.js": "/js/music.js?v=202612051644",
-    "/js/ornaments.js": "/js/ornaments.js?v=202612051644",
-    "/js/paint.js": "/js/paint.js?v=202612051644",
-    "/js/preview.js": "/js/preview.js?v=202612051644",
-    "/js/room.js": "/js/room.js?v=202612051644",
-    "/js/scene.js": "/js/scene.js?v=202612051644",
-    "/js/store.js": "/js/store.js?v=202612051644",
-    "/js/tree.js": "/js/tree.js?v=202612051644"
+    "/admin/auth.js": "/admin/auth.js?v=202612051712",
+    "/admin/home.js": "/admin/home.js?v=202612051712",
+    "/admin/ornaments.js": "/admin/ornaments.js?v=202612051712",
+    "/admin/papercuts.js": "/admin/papercuts.js?v=202612051712",
+    "/admin/projects.js": "/admin/projects.js?v=202612051712",
+    "/js/app.js": "/js/app.js?v=202612051712",
+    "/js/cny/app.js": "/js/cny/app.js?v=202612051712",
+    "/js/cny/cut.js": "/js/cny/cut.js?v=202612051712",
+    "/js/cny/editor.js": "/js/cny/editor.js?v=202612051712",
+    "/js/cny/store.js": "/js/cny/store.js?v=202612051712",
+    "/js/cny/wall.js": "/js/cny/wall.js?v=202612051712",
+    "/js/config.js": "/js/config.js?v=202612051712",
+    "/js/music.js": "/js/music.js?v=202612051712",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612051712",
+    "/js/paint.js": "/js/paint.js?v=202612051712",
+    "/js/preview.js": "/js/preview.js?v=202612051712",
+    "/js/room.js": "/js/room.js?v=202612051712",
+    "/js/scene.js": "/js/scene.js?v=202612051712",
+    "/js/store.js": "/js/store.js?v=202612051712",
+    "/js/tree.js": "/js/tree.js?v=202612051712"
   }
 }
 </script>
@@ -40,7 +40,7 @@
 <main class="wrap">
   <header class="head">
     <a href="/admin/" class="mini-logo" aria-label="Admin home"></a>
-    <span class="head-title"><a href="/admin/">Admin</a> / Projects</span>
+    <h1 class="head-title"><a href="/admin/">Admin</a> / <b>Projects</b></h1>
     <button class="btn quiet sm" id="signOutBtn" type="button">Sign out</button>
   </header>
 
@@ -51,7 +51,7 @@
     </div>
     <p class="error" id="listError" role="alert" hidden></p>
     <ol class="plist" id="plist"></ol>
-    <p class="muted center" id="empty" hidden>No projects yet. Until one is published, the website shows the sample projects.</p>
+    <p class="empty-state" id="empty" hidden>No projects yet. Until one is published, the website shows the sample projects.</p>
   </section>
 
   <form id="editor" class="panel editor" hidden novalidate>
@@ -63,7 +63,7 @@
       </div>
       <div class="field">
         <label for="fSlug">Web address</label>
-        <div class="slug"><span>/project?p=</span><input id="fSlug" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div>
+        <div class="slug"><span>/work/</span><input id="fSlug" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></div>
       </div>
       <div class="field">
         <label for="fKind">Category</label>
@@ -124,6 +124,6 @@
   </form>
 </main>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script type="module" src="/admin/projects.js?v=202612051644"></script>
+<script type="module" src="/admin/projects.js?v=202612051712"></script>
 </body>
 </html>

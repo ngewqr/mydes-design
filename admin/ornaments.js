@@ -55,14 +55,30 @@ function el(tag, cls, text) {
   return e;
 }
 
+const EMPTY = {
+  all: 'No ornaments yet.',
+  visible: 'Nothing on the tree right now.',
+  reported: 'Nothing reported. Reported ornaments show up here.',
+  hidden: 'Nothing hidden.'
+};
+
+// "20 ornaments · 20 on the tree · 0 reported", with the orange dot when something is reported.
+function summarize(total, on, reported) {
+  const s = $('summary');
+  s.replaceChildren();
+  if (reported) s.append(el('span', 'dot'));
+  s.append(`${total} ornament${total === 1 ? '' : 's'} · ${on} on the tree · ${reported} reported`);
+}
+
 function render() {
   const onTree = rows.filter((r) => !r.hidden).length;
   const reported = rows.filter((r) => r.report_count > 0).length;
-  $('summary').textContent = `${rows.length} ornament${rows.length === 1 ? '' : 's'} in total · ${onTree} on the tree · ${reported} reported`;
+  summarize(rows.length, onTree, reported);
   const list = $('list');
   list.replaceChildren();
   const shown = visibleRows();
   $('empty').hidden = shown.length > 0;
+  $('empty').textContent = EMPTY[filter];
   for (const r of shown) {
     const li = el('li', `o-item${r.hidden ? ' is-hidden' : ''}`);
     const img = el('img', 'o-thumb');
@@ -129,7 +145,7 @@ async function fillThumbs() {
         preview = new OrnamentPreview(c, { year: CONFIG.year });
       }
       const shot = await preview.snapshot(r.kind, r.spec || {}, null, 240, r.kind === 'name' ? 600 : 120);
-      const src = await cropCentre(shot, 0.55);
+      const src = await cropCentre(shot, r.kind === 'name' ? 0.66 : 0.55); // name ornaments are wider
       thumbCache.set(id, src);
       img.src = src;
     }

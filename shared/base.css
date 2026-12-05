@@ -3,9 +3,10 @@
 :root {
   --paper: #F5F1EA;
   --ink: #1A1916;
-  --mute: #8A847A;
+  --mute: #6F695F; /* 4.8:1 on paper, readable for small text */
   --line: rgba(26, 25, 22, 0.12);
   --accent: #E0743A;
+  --accent-ink: #A24A1C; /* the accent as text on paper: 5.3:1 */
   --sans: 'Urbanist', system-ui, sans-serif;
   --ease: cubic-bezier(.2, .7, .1, 1);
 }

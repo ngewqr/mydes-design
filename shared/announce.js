@@ -3,8 +3,13 @@
 // Lantern Festival. Outside those dates the banner removes itself, so nothing needs editing.
 const SEASONS = [
   {
-    until: new Date('2027-01-07T00:00:00+08:00')
-    // Christmas: the banner as written in the page.
+    until: new Date('2027-01-07T00:00:00+08:00'),
+    // Christmas: the banner as written in the page. The tree's 3D library is large, so it is fetched
+    // quietly once this page has loaded and the tree opens faster from the banner.
+    prefetch: ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+      ...['environments/RoomEnvironment', 'postprocessing/EffectComposer', 'postprocessing/RenderPass',
+        'postprocessing/UnrealBloomPass', 'postprocessing/OutputPass']
+        .map((f) => `https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/${f}.js`)]
   },
   {
     from: new Date('2027-01-13T00:00:00+11:00'),
@@ -42,5 +47,23 @@ if (bar) {
     const one = track.innerHTML;
     track.innerHTML = one.repeat(4);
     track.append(...[...track.children].map((n) => { const c = n.cloneNode(true); c.setAttribute('aria-hidden', 'true'); return c; }));
+    if (season.prefetch) prefetch(season.prefetch);
   }
+}
+
+// Low-priority downloads into the browser cache, after the page has loaded and gone quiet.
+// Skipped when the visitor saves data or is on a slow connection.
+function prefetch(urls) {
+  const net = navigator.connection;
+  if (net && (net.saveData || /(^|-)2g$/.test(net.effectiveType || ''))) return;
+  const go = () => urls.forEach((href) => {
+    const l = document.createElement('link');
+    l.rel = 'prefetch';
+    l.href = href;
+    l.crossOrigin = 'anonymous'; // the tree loads these as modules, which are fetched the same way
+    document.head.append(l);
+  });
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 1500));
+  if (document.readyState === 'complete') idle();
+  else addEventListener('load', idle, { once: true });
 }

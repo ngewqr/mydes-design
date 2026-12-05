@@ -26,12 +26,12 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
-| `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/project?p=…`, shared styles and scripts. `shared/announce.js` runs the top banner that points to the tree and hides it after 6 Jan 2027 |
+| `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/work/<slug>/` (older `/project?p=…` links still work), shared styles and scripts. `shared/announce.js` runs the top banner (the tree until 6 Jan 2027, then the paper-cut window) and, during Christmas, quietly prefetches the tree's 3D library so it opens faster |
 | `christmas2026/index.html` | The communal Christmas tree page, at `bymydes.com/christmas2026/` (its scripts and styles stay in `js/` and `css/`) |
 | `studio/` | Redirects from the old `/studio` addresses |
 | `404.html` | Page-not-found page in the studio style |
-| `sitemap.xml`, `robots.txt`, `tools/build-sitemap.py`, `.github/workflows/sitemap.yml` | Sitemap of the home page and every published project, rebuilt daily and after each push |
-| `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament list |
+| `sitemap.xml`, `robots.txt`, `tools/build-sitemap.py`, `.github/workflows/sitemap.yml` | Sitemap and one share page per published project (`work/<slug>/index.html`, with the cover and title in the share tags), rebuilt every hour and after each push |
+| `admin/` | Admin area at `bymydes.com/admin`: sign-in (passkeys or PIN), studio projects editor, ornament and paper-cut lists. All pages share `admin/admin.css` |
 | `supabase/admin.sql`, `supabase/passkeys.sql`, `supabase/functions/admin-auth` | Admin functions, passkey sign-in and sessions |
 
 ## Chinese New Year 2027: Window flowers
@@ -46,6 +46,10 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - Dates, all automatic: the studio banner switches from the tree to the window on 13 January (none between 7 and 13 January); the lights come on for everyone on New Year's Eve (5 February, from 6pm); after the Lantern Festival (closes 21 February 00:00 Melbourne) the page becomes a read-only archive and the database stops accepting new paper-cuts.
 - Moderation: `/admin/papercuts.html`, linked from the admin home.
 - Share image: `assets/cny2027-share.jpg` (1200×630).
+
+## Accessibility
+
+Muted text on the studio and admin pages is `#6F695F` (4.8:1 on the cream paper) and orange text uses `--accent-ink` `#A24A1C` (5.3:1); the bright `#E0743A` is kept for pixels, dots and lines. Checked with axe-core on the home, project, 404, tree, paper-cut and admin pages: no contrast failures.
 
 ## Music
 
@@ -66,8 +70,8 @@ Note: free Supabase projects pause after 7 days without activity. Upgrade the pr
 
 ## Search
 
-- `sitemap.xml` lists the home page and every published studio project (`/project?p=…`) with its cover image. A GitHub Action rebuilds it every day and after each push to `main`; run it now from the Actions tab (Sitemap > Run workflow) or with `python3 tools/build-sitemap.py`.
-- The studio home has schema.org data for MYDES (Organization, WebSite, WebPage) and share tags with `assets/og-mydes.png`. Each project page adds a CreativeWork and breadcrumbs. Sample projects and missing projects are marked `noindex`. The Christmas tree uses `assets/christmas2026-share.jpg` and the paper-cut window uses `assets/cny2027-share.jpg` (both 1200×630). Project share tags are set by `project.js` in the browser, so apps that do not run scripts (WhatsApp, Facebook, LinkedIn) show the studio image and title for project links.
+- `sitemap.xml` lists the home page, the seasonal pages and every published studio project (`/work/<slug>/`) with its cover image. The same job writes `work/<slug>/index.html` for each published project, so WhatsApp, Facebook and LinkedIn show that project's cover and title; until a new project's page exists, `404.html` sends `/work/<slug>/` to `/project?p=<slug>`. A GitHub Action rebuilds both every hour and after each push to `main`; run it now from the Actions tab (Sitemap > Run workflow) or with `python3 tools/build-sitemap.py`.
+- The studio home has schema.org data for MYDES (Organization, WebSite, WebPage) and share tags with `assets/og-mydes.png`. Each project page adds a CreativeWork and breadcrumbs. Sample projects and missing projects are marked `noindex`. The Christmas tree uses `assets/christmas2026-share.jpg` and the paper-cut window uses `assets/cny2027-share.jpg` (both 1200×630). Project share pages carry each project's cover (see the sitemap note above).
 - Submit `https://bymydes.com/sitemap.xml` in Google Search Console once the studio is at the site root.
 
 ## Local testing
