@@ -36,7 +36,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 
 ## Chinese New Year 2027: Window flowers
 
-`/cny2027/` is a shared window of paper-cuts (窗花). Visitors fold red paper (4, 5, 6 or 8 ways), cut shapes freehand or with punches, unfold it, add a name and wish, and paste it into the next free pane. It is hidden (`noindex`, not linked) until launch on 13 January 2027.
+`/cny2027/` is a shared window of paper-cuts (窗花). Visitors fold red paper (4, 5, 6 or 8 ways), cut shapes freehand or with punches, unfold it, add a name and wish, and paste it into the next free pane. It is open to search engines and in the sitemap; the studio banner starts pointing to it on 13 January 2027.
 
 - `js/cny/cut.js`: the paper-cut format and renderer. A paper-cut is saved as its fold count plus its cuts; drawing repeats every cut 2n times (turned and mirrored).
 - `js/cny/editor.js`: the cutting tool. `js/cny/wall.js`: the window wall (24 panes per window; a new window appears when one fills). `js/cny/app.js`: the page.
@@ -46,7 +46,6 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - Dates, all automatic: the studio banner switches from the tree to the window on 13 January (none between 7 and 13 January); the lights come on for everyone on New Year's Eve (5 February, from 6pm); after the Lantern Festival (closes 21 February 00:00 Melbourne) the page becomes a read-only archive and the database stops accepting new paper-cuts.
 - Moderation: `/admin/papercuts.html`, linked from the admin home.
 - Share image: `assets/cny2027-share.jpg` (1200×630).
-- On launch day: remove `noindex` from `cny2027/index.html` and add the page to `tools/build-sitemap.py`.
 
 ## Music
 
