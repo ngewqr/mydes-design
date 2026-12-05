@@ -67,7 +67,7 @@ Note: free Supabase projects pause after 7 days without activity. Upgrade the pr
 ## Search
 
 - `sitemap.xml` lists the home page and every published studio project (`/project?p=…`) with its cover image. A GitHub Action rebuilds it every day and after each push to `main`; run it now from the Actions tab (Sitemap > Run workflow) or with `python3 tools/build-sitemap.py`.
-- The studio home has schema.org data for MYDES (Organization, WebSite, WebPage) and share tags with `assets/og-mydes.png`. Each project page adds a CreativeWork and breadcrumbs. Sample projects and missing projects are marked `noindex`.
+- The studio home has schema.org data for MYDES (Organization, WebSite, WebPage) and share tags with `assets/og-mydes.png`. Each project page adds a CreativeWork and breadcrumbs. Sample projects and missing projects are marked `noindex`. The Christmas tree uses `assets/christmas2026-share.jpg` and the paper-cut window uses `assets/cny2027-share.jpg` (both 1200×630). Project share tags are set by `project.js` in the browser, so apps that do not run scripts (WhatsApp, Facebook, LinkedIn) show the studio image and title for project links.
 - Submit `https://bymydes.com/sitemap.xml` in Google Search Console once the studio is at the site root.
 
 ## Local testing
