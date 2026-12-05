@@ -5,7 +5,8 @@ import { inline } from './shared/richtext.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const slug = new URLSearchParams(location.search).get('p') || '';
+// /work/<slug>/ (the address people share) or the older /project?p=<slug>.
+const slug = new URLSearchParams(location.search).get('p') || decodeURIComponent((location.pathname.match(/^\/work\/([^/]+)/) || [])[1] || '');
 const SITE = 'https://bymydes.com/';
 
 // Sets or creates a <meta> or <link> tag in the head.
@@ -22,7 +23,7 @@ function headTag(tag, key, keyValue, attr, value) {
 // Search and share details for this project: description, canonical address, share tags and
 // schema.org data (CreativeWork by MYDES, plus breadcrumbs). Sample projects are kept out of search.
 function describe(p, image) {
-  const url = `${SITE}project?p=${encodeURIComponent(p.slug)}`;
+  const url = `${SITE}work/${encodeURIComponent(p.slug)}/`;
   const title = `${p.title} · MYDES`;
   const text = (p.summary || `${p.title}, ${[p.kind, p.year].filter(Boolean).join(', ')}, by MYDES, a digital branding studio.`).slice(0, 300);
   const img = image || `${SITE}assets/og-mydes.png`;
@@ -170,7 +171,7 @@ async function render() {
   const at = list.findIndex((x) => x.slug === p.slug);
   if (list.length > 1 && at >= 0) {
     const next = list[(at + 1) % list.length];
-    $('next').href = `project?p=${encodeURIComponent(next.slug)}`;
+    $('next').href = `/work/${encodeURIComponent(next.slug)}/`;
     $('nextTitle').textContent = next.title;
     $('next').hidden = false;
   }

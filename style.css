@@ -6,7 +6,7 @@ main { position: relative; z-index: 1; }
 .top { position: fixed; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 22px clamp(16px, 4vw, 40px); z-index: 4; mix-blend-mode: multiply; }
 .top nav { display: flex; gap: 22px; font-size: 15px; }
 .top nav a { text-decoration: none; color: var(--mute); transition: color .3s; }
-.top nav a:hover { color: var(--accent); }
+.top nav a:hover { color: var(--accent-ink); }
 .top .mini-logo { opacity: 0; transition: opacity .6s var(--ease); }
 body.scrolled .top .mini-logo { opacity: 1; }
 
@@ -20,7 +20,7 @@ body.ready .tagline { opacity: .78; transform: none; }
 /* Services: words on one side, the dots draw a picture on the other. */
 .service { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
 .service .copy { max-width: 30ch; }
-.service .n { color: var(--accent); font-size: 13px; font-variant-numeric: tabular-nums; }
+.service .n { color: var(--accent-ink); font-size: 13px; font-variant-numeric: tabular-nums; }
 .service h2 { margin: 10px 0 16px; font-weight: 500; font-size: clamp(36px, 5.2vw, 72px); letter-spacing: -0.035em; line-height: 1; }
 .service p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--mute); }
 @media (max-width: 760px) {
@@ -37,12 +37,12 @@ body.ready .tagline { opacity: .78; transform: none; }
 .grid a:hover .thumb, .grid a:focus-visible .thumb { transform: translateY(-4px); box-shadow: 0 24px 50px -24px rgba(26, 25, 22, .4); }
 .grid .meta { display: flex; justify-content: space-between; gap: 12px; padding: 10px 2px 0; }
 .grid .meta span:first-child { transition: color .3s; }
-.grid a:hover .meta span:first-child, .grid a:focus-visible .meta span:first-child { color: var(--accent); }
+.grid a:hover .meta span:first-child, .grid a:focus-visible .meta span:first-child { color: var(--accent-ink); }
 .grid .meta span:last-child { color: var(--mute); }
 
 .contact { display: flex; flex-direction: column; justify-content: center; }
 .lead-in { color: var(--mute); margin: 0 0 14px; font-size: clamp(18px, 2vw, 22px); max-width: 34ch; line-height: 1.45; }
 .email { font-size: clamp(30px, 7vw, 92px); letter-spacing: -0.03em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: .06em; text-underline-offset: .14em; width: fit-content; transition: text-decoration-color .3s, color .3s; }
-.email:hover, .email:focus-visible { color: var(--accent); text-decoration-color: var(--accent); }
+.email:hover, .email:focus-visible { color: var(--accent-ink); text-decoration-color: var(--accent-ink); }
 
 .pill { border: 0; border-radius: 999px; padding: 12px 24px; background: var(--ink); color: var(--paper); font-size: 15px; cursor: pointer; }

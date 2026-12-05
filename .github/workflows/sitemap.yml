@@ -1,10 +1,11 @@
-# Rebuilds sitemap.xml from the published studio projects every day, after each push to main,
-# and on demand (Actions tab > Sitemap > Run workflow). Commits only when the sitemap changes.
+# Rebuilds sitemap.xml and the project share pages (/work/<slug>/) from the published studio projects
+# every hour, after each push to main, and on demand (Actions tab > Sitemap > Run workflow).
+# Commits only when something changed.
 name: Sitemap
 
 on:
   schedule:
-    - cron: '17 18 * * *'
+    - cron: '17 * * * *'
   push:
     branches: [main]
   workflow_dispatch:
@@ -27,9 +28,9 @@ jobs:
       - run: python3 tools/build-sitemap.py
       - name: Commit if changed
         run: |
-          if git diff --quiet -- sitemap.xml; then echo "No change."; exit 0; fi
+          git add -A sitemap.xml $( [ -e work ] || git ls-files --error-unmatch work >/dev/null 2>&1 && echo work )
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sitemap.xml
-          git commit -m "Update sitemap"
+          git commit -m "Update sitemap and project share pages"
           git push

@@ -95,6 +95,32 @@ async function showHome() {
   await loadAccess();
 }
 
+// One line of numbers under each tile, with the orange dot when something is reported.
+function stat(id, text, alert) {
+  const s = $(id);
+  s.replaceChildren(el('span', alert ? 'dot' : 'dot off'), text);
+  s.classList.toggle('alert', !!alert);
+}
+
+function loadStats() {
+  const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
+  rpc('studio_list', {}).then(({ projects = [] }) => {
+    const live = projects.filter((p) => p.published).length;
+    stat('statProjects', projects.length ? `${n(projects.length, 'project')} · ${live} on the website` : 'No projects yet');
+  }).catch(() => {});
+  for (const [id, fn, key, word, place] of [
+    ['statOrnaments', 'admin_list', 'ornaments', 'ornament', 'on the tree'],
+    ['statPapercuts', 'admin_papercuts', 'papercuts', 'paper-cut', 'on the window']
+  ]) {
+    rpc(fn, {}).then((data) => {
+      const rows = data[key] || [];
+      const on = rows.filter((r) => !r.hidden).length;
+      const reported = rows.filter((r) => r.report_count > 0).length;
+      stat(id, reported ? `${reported} reported · ${on} ${place}` : rows.length ? `${on} ${place} · none reported` : `No ${word}s yet`, reported);
+    }).catch(() => {});
+  }
+}
+
 async function loadAccess() {
   err('accessError');
   try {
@@ -103,7 +129,8 @@ async function loadAccess() {
     if (!session()) return showSignIn();
     return err('accessError', x.message);
   }
-  $('hello').textContent = access.me ? `Welcome back, ${access.me.split(',')[0]}` : 'Welcome back';
+  $('hello').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  loadStats();
 
   $('people').replaceChildren(...access.passkeys.map((p) => {
     const li = el('li');
