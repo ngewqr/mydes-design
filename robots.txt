@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
-Disallow: /admin/
-Disallow: /admin.html
+
+# The admin pages are not blocked here on purpose: each one carries <meta name="robots" content="noindex, nofollow">,
+# and search engines can only see that tag on pages they are allowed to fetch. Blocking them would let a linked
+# admin address still show up in results, without a description.
 
 Sitemap: https://bymydes.com/sitemap.xml
