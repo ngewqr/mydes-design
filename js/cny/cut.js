@@ -95,7 +95,7 @@ export const SHAPES = {
   petal: { label: 'Petal', pts: flat(ring(28, (t) => [0.95 * Math.sin(t) * Math.sin(t / 2), -Math.cos(t)])) },
   diamond: { label: 'Diamond', pts: [0, -1, 0.55, 0, 0, 1, -0.55, 0] },
   // Plum blossom (梅花): five round petals with a small notch between each, one petal pointing out.
-  plum: { label: 'Plum', pts: flat(ring(45, (t) => { const r = 0.58 + 0.42 * Math.sqrt(Math.abs(Math.cos(2.5 * t))); return [r * Math.sin(t), -r * Math.cos(t)]; })) },
+  blossom: { label: 'Blossom', pts: flat(ring(45, (t) => { const r = 0.58 + 0.42 * Math.sqrt(Math.abs(Math.cos(2.5 * t))); return [r * Math.sin(t), -r * Math.cos(t)]; })) },
   star: { label: 'Star', pts: flat(ring(10, (t) => { const r = Math.round((t / TAU) * 10) % 2 ? 0.42 : 1; return [r * Math.sin(t), -r * Math.cos(t)]; })) },
   moon: {
     label: 'Moon',
