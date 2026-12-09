@@ -249,7 +249,7 @@ export const ramen = {
       twist(d, a, ui) {
         if (d.loosened) return;
         d.noodles.rotation.y -= a * 4;
-        d.stir += Math.abs(a) * 1.5 / (Math.PI * 2 * 2);
+        d.stir += Math.abs(a) * 4 / (Math.PI * 2 * 2);
         this.apply(d, ui);
       },
       async skip(d, ui) {

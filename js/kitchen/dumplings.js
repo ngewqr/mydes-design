@@ -76,7 +76,7 @@ export const dumplings = {
       // Two fingers turning on the screen stir as well.
       twist(d, a, ui) {
         d.filling.userData.bits.rotation.y -= a * 4;
-        d.stir += Math.abs(a) * 1.5 / (Math.PI * 2 * 2.5);
+        d.stir += Math.abs(a) * 4 / (Math.PI * 2 * 2.5);
         this.apply(d, ui);
       },
       async skip(d, ui) {
