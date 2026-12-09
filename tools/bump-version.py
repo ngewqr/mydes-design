@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = ['christmas2026/index.html', 'cny2027/index.html', 'admin/index.html', 'admin/projects.html', 'admin/ornaments.html', 'admin/papercuts.html']
+PAGES = ['christmas2026/index.html', 'cny2027/index.html', 'kitchen/index.html', 'admin/index.html', 'admin/projects.html', 'admin/ornaments.html', 'admin/papercuts.html']
 VERSION = time.strftime('%Y%m%d%H%M')
-MODULES = sorted(f'/{p.relative_to(ROOT).as_posix()}' for d in ('js', 'js/cny', 'admin') for p in (ROOT / d).glob('*.js'))
+MODULES = sorted(f'/{p.relative_to(ROOT).as_posix()}' for d in ('js', 'js/cny', 'js/kitchen', 'admin') for p in (ROOT / d).glob('*.js'))
 THREE = {
     'three': 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
     'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/',

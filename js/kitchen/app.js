@@ -1,0 +1,242 @@
+// The reunion kitchen (bymydes.com/kitchen/): pick a dish from the menu, cook it step by step on
+// the table, then eat it or wrap it up and send it to someone as a link. Nothing is stored: a gift
+// travels inside its link.
+import { Kitchen } from './scene.js';
+import { dumplings } from './dumplings.js';
+
+const DISHES = [dumplings];
+const SOON = [
+  { name: 'Steamed fish', zh: '清蒸鱼' },
+  { name: 'Nian gao', zh: '年糕' },
+  { name: 'Longevity noodles', zh: '长寿面' },
+  { name: 'Chicken rice', zh: '鸡饭' }
+];
+
+const $ = (id) => document.getElementById(id);
+const k = new Kitchen($('table'));
+let dish = null, d = null, idx = -1, cur = null, mode = 'menu', busy = false, gift = null;
+
+// ---------- Step card ----------
+function card({ num = '', title, hint = '', bar = null }) {
+  $('stepNum').textContent = num;
+  $('stepNum').hidden = !num;
+  $('stepTitle').textContent = title;
+  $('stepHint').textContent = hint;
+  $('stepBar').parentElement.hidden = bar == null;
+  if (bar != null) $('stepBar').style.transform = `scaleX(${bar})`;
+  $('step').hidden = false;
+}
+
+function dots() {
+  $('dots').replaceChildren(...dish.steps.map((s, i) => {
+    const el = document.createElement('i');
+    if (i < idx) el.className = 'done';
+    if (i === idx) el.className = 'now';
+    return el;
+  }));
+}
+
+const ui = {
+  progress(v) { $('stepBar').parentElement.hidden = false; $('stepBar').style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; },
+  hint(t) { $('stepHint').textContent = t; },
+  next() {
+    const at = idx;
+    setTimeout(() => { if (idx === at) nextStep(); }, 450);
+  }
+};
+
+// Shows the named panels and hides the rest.
+function show(...ids) {
+  for (const s of ['menu', 'ready', 'after', 'giftSheet', 'giftNote']) $(s).hidden = !ids.includes(s);
+  $('foot').hidden = mode !== 'cook';
+}
+
+// ---------- Menu ----------
+function buildMenu() {
+  const list = $('dishes');
+  list.replaceChildren(
+    ...DISHES.map((x) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dish';
+      b.innerHTML = '<span class="seal" lang="zh"></span><span class="dn"><b></b><small></small></span>';
+      b.querySelector('.seal').textContent = x.zh[0];
+      b.querySelector('b').textContent = `${x.name} ${x.zh}`;
+      b.querySelector('small').textContent = x.blurb;
+      b.addEventListener('click', () => cook(x));
+      return b;
+    }),
+    ...SOON.map((x) => {
+      const li = document.createElement('div');
+      li.className = 'dish soon';
+      li.innerHTML = '<span class="seal" lang="zh"></span><span class="dn"><b></b><small>Coming soon</small></span>';
+      li.querySelector('.seal').textContent = x.zh[0];
+      li.querySelector('b').textContent = `${x.name} ${x.zh}`;
+      return li;
+    })
+  );
+}
+
+function menu() {
+  mode = 'menu';
+  gift = null;
+  history.replaceState(null, '', location.pathname);
+  k.reset();
+  // The table behind the menu: a steamer, wrapped and ready.
+  d = DISHES[0].setupServed(k);
+  DISHES[0].wrap(d, true);
+  $('step').hidden = true;
+  show('menu');
+}
+
+// ---------- Cooking ----------
+function cook(x) {
+  dish = x;
+  mode = 'cook';
+  k.reset();
+  d = dish.setup(k);
+  idx = -1;
+  show();
+  nextStep();
+}
+
+function nextStep() {
+  if (cur && cur.end) cur.end(d);
+  idx++;
+  if (idx >= dish.steps.length) return ready();
+  cur = dish.steps[idx];
+  cur.ui = ui;
+  card({ num: `Step ${idx + 1} of ${dish.steps.length}`, title: cur.title, hint: cur.hint, bar: null });
+  dots();
+  if (cur.start) cur.start(d, ui);
+}
+
+async function ready() {
+  mode = 'ready';
+  cur = null;
+  card({ title: `${dish.name} are ready`, hint: 'Have some, or wrap them up for someone' });
+  show('ready');
+  await dish.serve(d);
+}
+
+$('skipBtn').addEventListener('click', () => { if (mode === 'cook' && cur && cur.skip) cur.skip(d, ui); });
+
+// ---------- Eating ----------
+function eat() {
+  mode = 'eat';
+  show();
+  count();
+}
+
+function count() {
+  const left = dish.eatables(d).length;
+  if (left) card({ title: 'Have some', hint: `Tap a dumpling · ${left} left` });
+  else {
+    mode = 'after';
+    card({ title: 'All gone', hint: gift ? `Say thank you to ${gift.f}` : 'Happy and full. Cook another round?' });
+    $('againBtn').textContent = gift ? `Cook some for ${gift.f}` : 'Cook again';
+    show('after');
+  }
+}
+
+$('eatBtn').addEventListener('click', eat);
+$('againBtn').addEventListener('click', () => cook(dish));
+$('menuBtn').addEventListener('click', menu);
+
+// ---------- Gifts ----------
+const enc = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function dec(s) {
+  try {
+    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+    const x = DISHES.find((y) => y.id === o.d);
+    if (!x) return null;
+    return { dish: x, f: clip(o.f, 40) || 'A friend', t: clip(o.t, 40), m: clip(o.m, 160) };
+  } catch (e) { return null; }
+}
+
+$('giftBtn').addEventListener('click', async () => {
+  show();
+  card({ title: 'Wrapping it up', hint: 'Lid on, tied with red string' });
+  await dish.wrap(d);
+  card({ title: 'Send it to someone', hint: 'They open the link and get to eat it' });
+  show('giftSheet');
+  $('fromInput').focus({ preventScroll: true });
+});
+
+$('giftForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = $('fromInput').value.trim();
+  if (!f) return $('fromInput').focus();
+  const url = `${location.origin}/kitchen/?gift=${enc({ d: dish.id, f, t: $('toInput').value.trim(), m: $('noteInput').value.trim() })}`;
+  const text = `${f} made you ${dish.name.toLowerCase()} for Chinese New Year`;
+  $('linkOut').value = url;
+  $('linkRow').hidden = false;
+  if (navigator.share) {
+    try { await navigator.share({ title: `${dish.name} ${dish.zh}`, text, url }); return; } catch (err) { if (err.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (err) { $('linkOut').select(); }
+});
+$('copyBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('linkOut').value); toast('Link copied'); } catch (e) { $('linkOut').select(); }
+});
+$('giftBack').addEventListener('click', menu);
+
+function openGift(g) {
+  gift = g;
+  dish = g.dish;
+  mode = 'gift';
+  k.reset();
+  d = dish.setupServed(k);
+  dish.wrap(d, true);
+  card({ title: `${g.f} made you ${dish.name.toLowerCase()}`, hint: 'Tap the steamer to open it' });
+  $('noteFrom').textContent = g.t ? `To ${g.t}, from ${g.f}` : `From ${g.f}`;
+  $('noteText').textContent = g.m;
+  $('noteText').hidden = !g.m;
+  show('giftNote');
+}
+
+// ---------- Pointer ----------
+const canvas = $('table');
+canvas.addEventListener('pointerdown', async (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  if (mode === 'cook' && cur && cur.down) cur.down(d, e, ui);
+  else if (mode === 'eat' && !busy) {
+    const dm = k.pick(e, dish.eatables(d));
+    if (!dm) return;
+    busy = true;
+    await dish.bite(d, dm);
+    busy = false;
+    count();
+  } else if (mode === 'gift' && !busy) {
+    busy = true;
+    $('giftNote').hidden = true;
+    card({ title: 'Still warm', hint: '' });
+    await dish.unwrap(d);
+    busy = false;
+    eat();
+  }
+});
+canvas.addEventListener('pointermove', (e) => { if (mode === 'cook' && cur && cur.move) cur.move(d, e, ui); });
+const lift = (e) => { if (mode === 'cook' && cur && cur.up) cur.up(d, e, ui); };
+canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('pointercancel', lift);
+for (const type of ['touchstart', 'touchend', 'dblclick']) canvas.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+
+function toast(t) {
+  const el = $('toast');
+  el.textContent = t;
+  el.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ---------- Start ----------
+buildMenu();
+const params = new URLSearchParams(location.search);
+const g = params.get('gift') && dec(params.get('gift'));
+const direct = DISHES.find((x) => x.id === params.get('dish'));
+if (g) openGift(g);
+else if (direct) cook(direct);
+else menu();

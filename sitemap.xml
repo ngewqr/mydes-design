@@ -11,4 +11,8 @@
     <loc>https://bymydes.com/cny2027/</loc>
     <image:image><image:loc>https://bymydes.com/assets/cny2027-share.jpg</image:loc></image:image>
   </url>
+  <url>
+    <loc>https://bymydes.com/kitchen/</loc>
+    <image:image><image:loc>https://bymydes.com/assets/kitchen-share.jpg</image:loc></image:image>
+  </url>
 </urlset>

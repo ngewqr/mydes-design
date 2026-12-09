@@ -47,6 +47,16 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - Moderation: `/admin/papercuts.html`, linked from the admin home.
 - Share image: `assets/cny2027-share.jpg` (1200×630).
 
+## Reunion kitchen 团圆厨房
+
+`/kitchen/` is a small 3D cooking game for the reunion dinner. Visitors cook a dish step by step on a round table (stir, fill, fold, steam, pour), then eat it or wrap it as a gift link for someone. The first dish is dumplings 饺子; the menu lists the next dishes as coming soon.
+
+- `js/kitchen/scene.js`: the three.js table, camera, tweens and picking. `js/kitchen/models.js`: every object, made in code (no model files). `js/kitchen/dumplings.js`: the dish and its six steps. `js/kitchen/app.js`: the page, menu, gift links and eating.
+- Each step can be done for you ("Do this step for me"). `?dish=dumplings` starts cooking straight away.
+- Gift links carry the dish, names and note in the URL (`?gift=`), so nothing is stored. Opening one shows the note, unwraps the steamer and lets the person eat.
+- Music: the Chinese New Year track (`assets/cny-music.mp3`).
+- Share image: `assets/kitchen-share.jpg` (1200×630).
+
 ## Accessibility
 
 Muted text on the studio and admin pages is `#6F695F` (4.8:1 on the cream paper) and orange text uses `--accent-ink` `#A24A1C` (5.3:1); the bright `#E0743A` is kept for pixels, dots and lines. Checked with axe-core on the home, project, 404, tree, paper-cut and admin pages: no contrast failures.
