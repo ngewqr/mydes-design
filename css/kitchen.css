@@ -77,6 +77,8 @@ button.dish:hover { border-color: var(--red); }
 .dish b { font-weight: 500; font-size: 16px; }
 .dish small { font-size: 13px; color: var(--mute); line-height: 1.35; }
 .dish.soon { cursor: default; background: transparent; border-style: dashed; }
+.dish .seal.pic { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; background: #EFE6D8 !important; }
+.dish .seal.pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .dish.soon .seal { background: rgba(42, 18, 8, 0.08); color: var(--mute); }
 
 form { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }

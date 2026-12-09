@@ -199,6 +199,57 @@ export class Kitchen {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   }
 
+  // A square picture of what is on the stage now, seen from above at an angle, for the menu.
+  // Uses its own small renderer so the main canvas is untouched; call snapshotDone() after.
+  // Frames `focus` (the main dish), or else the biggest visible thing on the stage.
+  snapshot(focus = null, size = 160) {
+    if (!this.snap) {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+      r.outputColorSpace = THREE.SRGBColorSpace;
+      r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.shadowMap.enabled = true;
+      r.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.snap = { r, c, cam: new THREE.PerspectiveCamera(30, 1, 0.1, 60) };
+    }
+    const { r, c, cam } = this.snap;
+    // Measure only what can be seen: hidden helpers would throw the framing off.
+    const part = new THREE.Box3();
+    const measure = (root) => {
+      const box = new THREE.Box3();
+      root.traverseVisible((o) => {
+        if (o.isMesh && o.geometry) {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          box.union(part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
+        }
+      });
+      return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
+    };
+    this.stage.updateMatrixWorld(true);
+    let sphere = focus && measure(focus);
+    if (!sphere) {
+      for (const c of this.stage.children) {
+        if (!c.visible) continue;
+        const s = measure(c);
+        if (s && (!sphere || s.radius > sphere.radius)) sphere = s;
+      }
+    }
+    if (!sphere) return null;
+    const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(15)) * 0.98;
+    cam.position.copy(sphere.center).add(new THREE.Vector3(0, 0.9, 0.44).normalize().multiplyScalar(dist));
+    cam.lookAt(sphere.center);
+    r.render(this.scene, cam);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+
+  snapshotDone() {
+    if (!this.snap) return;
+    this.snap.r.dispose();
+    this.snap.r.forceContextLoss();
+    this.snap = null;
+  }
+
   reset() {
     this.tweens.length = 0;
     this.tickers.clear();
