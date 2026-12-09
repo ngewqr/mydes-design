@@ -3,9 +3,10 @@
 // travels inside its link.
 import { Kitchen } from './scene.js';
 import { dumplings } from './dumplings.js';
+import { ramen } from './ramen.js';
 
 // Each dish module registers here. See README "Little kitchen" for the dish contract.
-const DISHES = [dumplings];
+const DISHES = [dumplings, ramen];
 const SOON = [
 ];
 
