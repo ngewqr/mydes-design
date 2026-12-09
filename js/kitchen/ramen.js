@@ -248,7 +248,7 @@ export const ramen = {
       // Two fingers turning on the screen stir the pot too.
       twist(d, a, ui) {
         if (d.loosened) return;
-        d.noodles.rotation.y -= a * 1.5;
+        d.noodles.rotation.y -= a * 4;
         d.stir += Math.abs(a) * 1.5 / (Math.PI * 2 * 2);
         this.apply(d, ui);
       },

@@ -34,7 +34,7 @@ button { cursor: pointer; }
 /* ---------- Top and bottom bars ---------- */
 .top { position: fixed; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 14px; padding: calc(var(--safe-t) + 14px) 16px 14px; background: linear-gradient(rgba(42, 11, 8, 0.75), rgba(42, 11, 8, 0)); pointer-events: none; }
 .top > * { pointer-events: auto; }
-.logo { flex: none; width: 76px; aspect-ratio: 635 / 200; background: var(--cream); -webkit-mask: url('/assets/mydes-logo.png') center / contain no-repeat; mask: url('/assets/mydes-logo.png') center / contain no-repeat; }
+.logo { flex: none; align-self: flex-start; margin-top: 7px; width: 76px; aspect-ratio: 635 / 200; background: var(--cream); -webkit-mask: url('/assets/mydes-logo.png') center / contain no-repeat; mask: url('/assets/mydes-logo.png') center / contain no-repeat; }
 .title { flex: 1; min-width: 0; }
 .title h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .count { margin: 1px 0 0; font-size: 13px; opacity: 0.72; }
@@ -122,7 +122,6 @@ input, textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 
   .bar { justify-content: center; }
   .bar .btn { width: 100%; max-width: 360px; }
   .title h1 { font-size: 15px; }
-  .logo { width: 62px; }
   .chip span { display: none; }
   .chip { width: 38px; padding: 0; justify-content: center; }
   .steps li { padding: 6px 9px; }

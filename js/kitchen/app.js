@@ -274,8 +274,8 @@ function toast(t) {
 }
 
 // ---------- Start ----------
-// Android and desktops need no permission for the sensors; iOS asks on the first dish tap.
-if (!(typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission)) motion.request();
+// Android needs no permission for the sensors; iOS asks on the first dish tap (motion.request()).
+motion.listen();
 buildMenu();
 const params = new URLSearchParams(location.search);
 const g = params.get('gift') && dec(params.get('gift'));

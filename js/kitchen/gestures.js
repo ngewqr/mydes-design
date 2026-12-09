@@ -101,7 +101,16 @@ export const motion = {
   raw: null,
   asked: false,
 
+  // Listen straight away: where no permission is needed, readings just start arriving.
+  listen() {
+    if (this.listening) return;
+    this.listening = true;
+    addEventListener('deviceorientation', (e) => this.orient(e));
+    addEventListener('devicemotion', (e) => this.shake(e));
+  },
+
   async request() {
+    this.listen();
     if (this.asked) return;
     this.asked = true;
     try {
@@ -111,9 +120,7 @@ export const motion = {
       if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
         await DeviceMotionEvent.requestPermission().catch(() => {});
       }
-    } catch (e) { return; }
-    addEventListener('deviceorientation', (e) => this.orient(e));
-    addEventListener('devicemotion', (e) => this.shake(e));
+    } catch (e) { /* refused or not in a tap: tilt and shake stay off, the fallbacks work */ }
   },
 
   level() { if (this.raw) this.base = { ...this.raw }; },
