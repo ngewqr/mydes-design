@@ -1,4 +1,9 @@
 /* Chinese New Year 2027: the paper-cut window. */
+/* No double-tap zoom anywhere on the page (quick taps on the paper and buttons kept zooming phones in).
+   Pinch zoom still works where the page allows it. Zero specificity, so the canvases keep touch-action: none. */
+:where(*) { touch-action: manipulation; }
+.maker { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.maker input, .maker textarea { -webkit-user-select: text; user-select: text; }
 @font-face { font-family: 'Urbanist'; src: url('/assets/fonts/Urbanist-Medium.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 
 :root {

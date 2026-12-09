@@ -25,6 +25,9 @@ export class Editor {
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
     canvas.addEventListener('pointercancel', () => { this.stroke = null; this.draw(); });
+    // Quick taps (punching shapes) read as a double tap on phones, and iPhones zoom the page on a
+    // double tap. Cancelling the touch's default stops that; the pointer events above still arrive.
+    for (const type of ['touchstart', 'touchend', 'dblclick']) canvas.addEventListener(type, (e) => e.preventDefault(), { passive: false });
     this.resize();
   }
 
