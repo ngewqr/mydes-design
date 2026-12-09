@@ -52,7 +52,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 `/kitchen/` is a small, casual 3D cooking game. Visitors pick a dish, cook it in about six touch steps on a round table (stir, drag, tap, press and hold), then eat it or wrap it as a gift link for someone.
 
 - `js/kitchen/scene.js`: the three.js table, camera, tweens and picking. `js/kitchen/models.js`: shared objects, all made in code (no model files). `js/kitchen/app.js`: the page, menu, gift links and eating.
-- Each dish is one module (`js/kitchen/dumplings.js` and so on) registered in `DISHES` in `app.js`. A dish exports `id`, `name`, `blurb`, `color` (menu tile), `piece` ("Tap a dumpling"), `ready`, `wrapHint`, `openHint`, and the functions `setup`, `steps`, `serve`, `setupServed`, `wrap`, `unwrap`, `eatables` and `bite`. Every step has a skip ("Do this step for me").
+- Each dish is one module (`js/kitchen/dumplings.js` and so on) registered in `DISHES` in `app.js`. A dish exports `id`, `name`, `blurb`, `color` (menu tile), `piece` ("Tap a dumpling"), optional `noun` (for "cooked you …" when lowercasing the name is wrong), `ready`, `wrapHint`, `openHint`, and the functions `setup`, `steps`, `serve`, `setupServed`, `wrap`, `unwrap`, `eatables` and `bite`. Every step has a skip ("Do this step for me").
 - `?dish=<id>` starts cooking straight away.
 - Gift links carry the dish, names and note in the URL (`?gift=`), so nothing is stored. Opening one shows the note, uncovers the dish and lets the person eat.
 - Share image: `assets/kitchen-share.jpg` (1200×630).

@@ -169,7 +169,7 @@ $('giftForm').addEventListener('submit', async (e) => {
   const f = $('fromInput').value.trim();
   if (!f) return $('fromInput').focus();
   const url = `${location.origin}/kitchen/?gift=${enc({ d: dish.id, f, t: $('toInput').value.trim(), m: $('noteInput').value.trim() })}`;
-  const text = `${f} cooked you ${dish.name.toLowerCase()}`;
+  const text = `${f} cooked you ${dish.noun || dish.name.toLowerCase()}`;
   $('linkOut').value = url;
   $('linkRow').hidden = false;
   if (navigator.share) {
@@ -189,7 +189,7 @@ function openGift(g) {
   k.reset();
   d = dish.setupServed(k);
   dish.wrap(d, true);
-  card({ title: `${g.f} cooked you ${dish.name.toLowerCase()}`, hint: dish.openHint });
+  card({ title: `${g.f} cooked you ${dish.noun || dish.name.toLowerCase()}`, hint: dish.openHint });
   $('noteFrom').textContent = g.t ? `To ${g.t}, from ${g.f}` : `From ${g.f}`;
   $('noteText').textContent = g.m;
   $('noteText').hidden = !g.m;

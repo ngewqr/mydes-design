@@ -133,6 +133,7 @@ function inBowl(p, max = 0.92) {
 export const ramen = {
   id: 'ramen',
   name: 'Japanese ramen',
+  noun: 'Japanese ramen',
   blurb: 'Thin noodles in creamy pork broth, soft egg',
   color: '#2E5274',
   piece: 'bite',
