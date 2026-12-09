@@ -58,8 +58,10 @@ function buildMenu() {
       b.type = 'button';
       b.className = 'dish';
       b.innerHTML = '<span class="seal" aria-hidden="true"></span><span class="dn"><b></b><small></small></span>';
-      b.querySelector('.seal').textContent = x.name[0];
-      b.querySelector('.seal').style.background = x.color;
+      const seal = b.querySelector('.seal');
+      seal.textContent = x.name[0];
+      seal.style.background = x.color;
+      seal.dataset.dish = x.id;
       b.querySelector('b').textContent = x.name;
       b.querySelector('small').textContent = x.blurb;
       b.addEventListener('click', () => cook(x));
@@ -81,11 +83,37 @@ function menu() {
   gift = null;
   history.replaceState(null, '', location.pathname);
   k.reset();
+  pictures();
   // The table behind the menu: the first dish, covered and ready.
   d = DISHES[0].setupServed(k);
   DISHES[0].wrap(d, true);
   $('step').hidden = true;
   show('menu');
+}
+
+// Each dish tile shows the finished dish, drawn once from the dish's own served table.
+// The letter on its colour stays as the fallback if WebGL cannot draw it.
+let pictured = false;
+function pictures() {
+  if (pictured) return;
+  pictured = true;
+  for (const x of DISHES) {
+    try {
+      k.reset();
+      const sd = x.setupServed(k);
+      const url = k.snapshot(x.photo ? x.photo(sd) : null);
+      const seal = document.querySelector(`.seal[data-dish="${x.id}"]`);
+      if (url && seal) {
+        const img = new Image();
+        img.alt = '';
+        img.src = url;
+        seal.replaceChildren(img);
+        seal.classList.add('pic');
+      }
+    } catch (e) { console.warn('No picture for', x.id, e); }
+  }
+  k.snapshotDone();
+  k.reset();
 }
 
 // ---------- Cooking ----------
