@@ -6,9 +6,10 @@ import { touch, motion } from './gestures.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
 import { pancakes } from './pancakes.js';
+import { cake } from './cake.js';
 
 // Each dish module registers here. See README "Little kitchen" for the dish contract.
-const DISHES = [dumplings, ramen, pancakes];
+const DISHES = [dumplings, ramen, pancakes, cake];
 const SOON = [
 ];
 
