@@ -32,7 +32,8 @@ with urllib.request.urlopen(req, timeout=30) as res:
 
 newest = max((p['updated_at'] for p in projects), default=None)
 entries = [(f'{SITE}/', newest, None), (f'{SITE}/christmas2026/', None, f'{SITE}/assets/christmas2026-share.jpg'),
-           (f'{SITE}/cny2027/', None, f'{SITE}/assets/cny2027-share.jpg')]
+           (f'{SITE}/cny2027/', None, f'{SITE}/assets/cny2027-share.jpg'),
+           (f'{SITE}/kitchen/', None, f'{SITE}/assets/kitchen-share.jpg')]
 IMAGE_PREFIX = f'{url}/storage/v1/object/public/studio-images/'
 SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 projects = [p for p in projects if SLUG.match(p.get('slug') or '')]
