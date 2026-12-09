@@ -5,16 +5,16 @@ import { Kitchen } from './scene.js';
 import { touch, motion } from './gestures.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
-import { ramen } from './ramen.js';
 import { pancakes } from './pancakes.js';
 import { cake } from './cake.js';
 import { burger } from './burger.js';
 import { pizza } from './pizza.js';
 import { friedrice } from './friedrice.js';
 import { tacos } from './tacos.js';
+import { udon } from './udon.js';
 
 // Each dish module registers here. See README "Little kitchen" for the dish contract.
-const DISHES = [dumplings, ramen, friedrice, pizza, tacos, pancakes, burger, cake];
+const DISHES = [dumplings, ramen, udon, friedrice, pizza, tacos, pancakes, burger, cake];
 const SOON = [
 ];
 
@@ -244,6 +244,8 @@ const canvas = $('table');
 const call = (name, ...args) => { if (mode === 'cook' && cur && cur[name]) cur[name](d, ...args, ui); };
 touch(canvas, {
   async down(e) {
+    // A direct ?dish= or gift link never passed through the menu tap, so ask for the sensors on the first touch.
+    motion.request();
     if (mode === 'cook') return call('down', e);
     if (mode === 'eat' && !busy) {
       const dm = k.pick(e, dish.eatables(d));
