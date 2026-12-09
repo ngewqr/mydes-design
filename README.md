@@ -47,14 +47,14 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - Moderation: `/admin/papercuts.html`, linked from the admin home.
 - Share image: `assets/cny2027-share.jpg` (1200×630).
 
-## Reunion kitchen 团圆厨房
+## Little kitchen
 
-`/kitchen/` is a small 3D cooking game for the reunion dinner. Visitors cook a dish step by step on a round table (stir, fill, fold, steam, pour), then eat it or wrap it as a gift link for someone. The first dish is dumplings 饺子; the menu lists the next dishes as coming soon.
+`/kitchen/` is a small, casual 3D cooking game. Visitors pick a dish, cook it in about six touch steps on a round table (stir, drag, tap, press and hold), then eat it or wrap it as a gift link for someone.
 
-- `js/kitchen/scene.js`: the three.js table, camera, tweens and picking. `js/kitchen/models.js`: every object, made in code (no model files). `js/kitchen/dumplings.js`: the dish and its six steps. `js/kitchen/app.js`: the page, menu, gift links and eating.
-- Each step can be done for you ("Do this step for me"). `?dish=dumplings` starts cooking straight away.
-- Gift links carry the dish, names and note in the URL (`?gift=`), so nothing is stored. Opening one shows the note, unwraps the steamer and lets the person eat.
-- Music: the Chinese New Year track (`assets/cny-music.mp3`).
+- `js/kitchen/scene.js`: the three.js table, camera, tweens and picking. `js/kitchen/models.js`: shared objects, all made in code (no model files). `js/kitchen/app.js`: the page, menu, gift links and eating.
+- Each dish is one module (`js/kitchen/dumplings.js` and so on) registered in `DISHES` in `app.js`. A dish exports `id`, `name`, `blurb`, `color` (menu tile), `piece` ("Tap a dumpling"), `ready`, `wrapHint`, `openHint`, and the functions `setup`, `steps`, `serve`, `setupServed`, `wrap`, `unwrap`, `eatables` and `bite`. Every step has a skip ("Do this step for me").
+- `?dish=<id>` starts cooking straight away.
+- Gift links carry the dish, names and note in the URL (`?gift=`), so nothing is stored. Opening one shows the note, uncovers the dish and lets the person eat.
 - Share image: `assets/kitchen-share.jpg` (1200×630).
 
 ## Accessibility
