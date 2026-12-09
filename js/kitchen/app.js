@@ -7,9 +7,10 @@ import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
 import { pancakes } from './pancakes.js';
 import { cake } from './cake.js';
+import { burger } from './burger.js';
 
 // Each dish module registers here. See README "Little kitchen" for the dish contract.
-const DISHES = [dumplings, ramen, pancakes, cake];
+const DISHES = [dumplings, ramen, pancakes, burger, cake];
 const SOON = [
 ];
 
