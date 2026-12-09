@@ -245,6 +245,13 @@ export const ramen = {
         this.apply(d, ui);
       },
       up() { this.last = null; },
+      // Two fingers turning on the screen stir the pot too.
+      twist(d, a, ui) {
+        if (d.loosened) return;
+        d.noodles.rotation.y -= a * 1.5;
+        d.stir += Math.abs(a) * 1.5 / (Math.PI * 2 * 2);
+        this.apply(d, ui);
+      },
       async skip(d, ui) {
         if (d.loosened) return;
         this.last = null;
@@ -326,6 +333,8 @@ export const ramen = {
         const from = this.pull;
         await d.k.tween(260, (k) => { if (!this.drained && !this.drag) this.setPull(d, from * (1 - k), ui); }, ease.out);
       },
+      // A quick flick down the screen tips the pot all the way.
+      flick(d, v, ui) { if (!this.drained && v.vy > 0 && Math.abs(v.vy) > Math.abs(v.vx)) this.drain(d, ui); },
       async skip(d, ui) {
         if (this.drained) return;
         this.drag = null;
@@ -337,8 +346,10 @@ export const ramen = {
     {
       title: 'Pour the broth',
       hint: 'Press and hold to pour',
+      hintTilt: 'Tilt your phone to pour the broth',
       async start(d) {
         this.pour = 0;
+        this.lean = 0;
         this.held = false;
         this.finished = false;
         const u = d.bowl.userData;
@@ -356,12 +367,13 @@ export const ramen = {
       },
       pourTick(d, dt) {
         const j = d.jug, u = d.bowl.userData;
-        const target = this.held && !this.finished ? 1 : 0;
+        // Holding pours fully; tilting the phone pours as far as it leans.
+        const target = this.finished ? 0 : this.held ? 1 : Math.min(1, this.lean * 1.6);
         j.userData.tilt = (j.userData.tilt || 0) + (target - (j.userData.tilt || 0)) * Math.min(1, dt * 7);
         const t = j.userData.tilt;
         j.position.set(1.95 - 0.8 * t, 1.05 * t, BOWL.z - 0.6 + 0.1 * t);
         j.rotation.set(0, 0.25 * (1 - t), 1.75 * t);
-        const pouring = this.held && t > 0.8 && this.pour < 1;
+        const pouring = !this.finished && t > 0.8 && this.pour < 1;
         d.stream.visible = pouring;
         if (pouring) {
           this.pour = Math.min(1, this.pour + dt / 2.2);
@@ -389,8 +401,9 @@ export const ramen = {
       },
       down() { this.held = true; },
       up() { this.held = false; },
+      tilt(d, t) { this.lean = Math.max(Math.abs(t.x), Math.abs(t.y)); },
       skip() { this.held = true; },
-      end() { this.held = false; }
+      end() { this.held = false; this.lean = 0; }
     },
     {
       title: 'Add the toppings',
@@ -446,6 +459,7 @@ export const ramen = {
     {
       title: 'Spring onions',
       hint: 'Drag across the bowl to sprinkle',
+      hintTilt: 'Shake your phone to sprinkle, or drag across the bowl',
       async start(d) {
         this.last = null;
         this.down_ = false;
@@ -491,6 +505,14 @@ export const ramen = {
         this.sprinkle(d, p, ui);
       },
       up() { this.down_ = false; this.last = null; },
+      // Each shake scatters a pinch of rings across the bowl.
+      shake(d, strength, ui) {
+        if (d.sprinkled) return;
+        for (let i = 0; i < Math.round(2 + strength * 2); i++) {
+          const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.95;
+          this.sprinkle(d, V(BOWL.x + Math.cos(a) * r, 0, BOWL.z + Math.sin(a) * r), ui);
+        }
+      },
       async skip(d, ui) {
         this.down_ = false;
         for (let i = 0; !d.sprinkled && i < 60; i++) {
