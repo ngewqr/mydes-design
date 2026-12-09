@@ -1,13 +1,14 @@
-// The reunion kitchen (bymydes.com/kitchen/): pick a dish from the menu, cook it step by step on
+// Little kitchen (bymydes.com/kitchen/): pick a dish from the menu, cook it step by step on
 // the table, then eat it or wrap it up and send it to someone as a link. Nothing is stored: a gift
 // travels inside its link.
 import { Kitchen } from './scene.js';
 import { touch, motion } from './gestures.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
+import { pancakes } from './pancakes.js';
 
 // Each dish module registers here. See README "Little kitchen" for the dish contract.
-const DISHES = [dumplings, ramen];
+const DISHES = [dumplings, ramen, pancakes];
 const SOON = [
 ];
 
