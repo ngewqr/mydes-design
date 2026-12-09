@@ -5,13 +5,15 @@ import { Kitchen } from './scene.js';
 import { touch, motion } from './gestures.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
+import { ramen } from './ramen.js';
 import { pancakes } from './pancakes.js';
 import { cake } from './cake.js';
 import { burger } from './burger.js';
 import { pizza } from './pizza.js';
+import { friedrice } from './friedrice.js';
 
 // Each dish module registers here. See README "Little kitchen" for the dish contract.
-const DISHES = [dumplings, ramen, pizza, pancakes, burger, cake];
+const DISHES = [dumplings, ramen, friedrice, pizza, pancakes, burger, cake];
 const SOON = [
 ];
 
