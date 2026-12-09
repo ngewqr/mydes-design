@@ -2,6 +2,7 @@
 // the table, then eat it or wrap it up and send it to someone as a link. Nothing is stored: a gift
 // travels inside its link.
 import { Kitchen } from './scene.js';
+import { touch, motion } from './gestures.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
 
@@ -37,6 +38,8 @@ function dots() {
 const ui = {
   progress(v) { $('stepBar').parentElement.hidden = false; $('stepBar').style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; },
   hint(t) { $('stepHint').textContent = t; },
+  // True once the phone's tilt sensor is sending readings (never on a desktop).
+  get tilting() { return motion.live; },
   next() {
     const at = idx;
     setTimeout(() => { if (idx === at) nextStep(); }, 450);
@@ -64,7 +67,7 @@ function buildMenu() {
       seal.dataset.dish = x.id;
       b.querySelector('b').textContent = x.name;
       b.querySelector('small').textContent = x.blurb;
-      b.addEventListener('click', () => cook(x));
+      b.addEventListener('click', () => { motion.request(); cook(x); });
       return b;
     }),
     ...SOON.map((x) => {
@@ -133,7 +136,10 @@ function nextStep() {
   if (idx >= dish.steps.length) return ready();
   cur = dish.steps[idx];
   cur.ui = ui;
-  card({ num: `Step ${idx + 1} of ${dish.steps.length}`, title: cur.title, hint: cur.hint, bar: null });
+  // Hold the phone however it is held now as "flat" for tilting.
+  motion.level();
+  const hint = motion.live && cur.hintTilt ? cur.hintTilt : cur.hint;
+  card({ num: `Step ${idx + 1} of ${dish.steps.length}`, title: cur.title, hint, bar: null });
   dots();
   if (cur.start) cur.start(d, ui);
 }
@@ -167,7 +173,7 @@ function count() {
 }
 
 $('eatBtn').addEventListener('click', eat);
-$('againBtn').addEventListener('click', () => cook(dish));
+$('againBtn').addEventListener('click', () => { motion.request(); cook(dish); });
 $('menuBtn').addEventListener('click', menu);
 
 // ---------- Gifts ----------
@@ -224,32 +230,40 @@ function openGift(g) {
   show('giftNote');
 }
 
-// ---------- Pointer ----------
+// ---------- Touch, tilt and shake ----------
+// Steps may handle, besides down/move/up: flick(d, v, ui), pinch(d, ratio, ui), twist(d, delta, ui),
+// twoDown(d, ui), twoUp(d, ui), tilt(d, {x, y}, ui) and shake(d, strength, ui). See gestures.js.
 const canvas = $('table');
-canvas.addEventListener('pointerdown', async (e) => {
-  canvas.setPointerCapture(e.pointerId);
-  if (mode === 'cook' && cur && cur.down) cur.down(d, e, ui);
-  else if (mode === 'eat' && !busy) {
-    const dm = k.pick(e, dish.eatables(d));
-    if (!dm) return;
-    busy = true;
-    await dish.bite(d, dm);
-    busy = false;
-    count();
-  } else if (mode === 'gift' && !busy) {
-    busy = true;
-    $('giftNote').hidden = true;
-    card({ title: 'Still warm', hint: '' });
-    await dish.unwrap(d);
-    busy = false;
-    eat();
-  }
+const call = (name, ...args) => { if (mode === 'cook' && cur && cur[name]) cur[name](d, ...args, ui); };
+touch(canvas, {
+  async down(e) {
+    if (mode === 'cook') return call('down', e);
+    if (mode === 'eat' && !busy) {
+      const dm = k.pick(e, dish.eatables(d));
+      if (!dm) return;
+      busy = true;
+      await dish.bite(d, dm);
+      busy = false;
+      count();
+    } else if (mode === 'gift' && !busy) {
+      busy = true;
+      $('giftNote').hidden = true;
+      card({ title: 'Still warm', hint: '' });
+      await dish.unwrap(d);
+      busy = false;
+      eat();
+    }
+  },
+  move: (e) => call('move', e),
+  up: (e) => call('up', e),
+  flick: (v) => call('flick', v),
+  pinch: (r) => call('pinch', r),
+  twist: (a) => call('twist', a),
+  twoDown: () => call('twoDown'),
+  twoUp: () => call('twoUp')
 });
-canvas.addEventListener('pointermove', (e) => { if (mode === 'cook' && cur && cur.move) cur.move(d, e, ui); });
-const lift = (e) => { if (mode === 'cook' && cur && cur.up) cur.up(d, e, ui); };
-canvas.addEventListener('pointerup', lift);
-canvas.addEventListener('pointercancel', lift);
-for (const type of ['touchstart', 'touchend', 'dblclick']) canvas.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+motion.onTilt = (t) => call('tilt', t);
+motion.onShake = (s) => call('shake', s);
 
 function toast(t) {
   const el = $('toast');
@@ -260,6 +274,8 @@ function toast(t) {
 }
 
 // ---------- Start ----------
+// Android and desktops need no permission for the sensors; iOS asks on the first dish tap.
+if (!(typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission)) motion.request();
 buildMenu();
 const params = new URLSearchParams(location.search);
 const g = params.get('gift') && dec(params.get('gift'));
