@@ -4,12 +4,9 @@
 import { Kitchen } from './scene.js';
 import { dumplings } from './dumplings.js';
 
+// Each dish module registers here. See README "Little kitchen" for the dish contract.
 const DISHES = [dumplings];
 const SOON = [
-  { name: 'Steamed fish', zh: '清蒸鱼' },
-  { name: 'Nian gao', zh: '年糕' },
-  { name: 'Longevity noodles', zh: '长寿面' },
-  { name: 'Chicken rice', zh: '鸡饭' }
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -59,9 +56,10 @@ function buildMenu() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'dish';
-      b.innerHTML = '<span class="seal" lang="zh"></span><span class="dn"><b></b><small></small></span>';
-      b.querySelector('.seal').textContent = x.zh[0];
-      b.querySelector('b').textContent = `${x.name} ${x.zh}`;
+      b.innerHTML = '<span class="seal" aria-hidden="true"></span><span class="dn"><b></b><small></small></span>';
+      b.querySelector('.seal').textContent = x.name[0];
+      b.querySelector('.seal').style.background = x.color;
+      b.querySelector('b').textContent = x.name;
       b.querySelector('small').textContent = x.blurb;
       b.addEventListener('click', () => cook(x));
       return b;
@@ -69,9 +67,9 @@ function buildMenu() {
     ...SOON.map((x) => {
       const li = document.createElement('div');
       li.className = 'dish soon';
-      li.innerHTML = '<span class="seal" lang="zh"></span><span class="dn"><b></b><small>Coming soon</small></span>';
-      li.querySelector('.seal').textContent = x.zh[0];
-      li.querySelector('b').textContent = `${x.name} ${x.zh}`;
+      li.innerHTML = '<span class="seal" aria-hidden="true"></span><span class="dn"><b></b><small>Coming soon</small></span>';
+      li.querySelector('.seal').textContent = x.name[0];
+      li.querySelector('b').textContent = x.name;
       return li;
     })
   );
@@ -82,7 +80,7 @@ function menu() {
   gift = null;
   history.replaceState(null, '', location.pathname);
   k.reset();
-  // The table behind the menu: a steamer, wrapped and ready.
+  // The table behind the menu: the first dish, covered and ready.
   d = DISHES[0].setupServed(k);
   DISHES[0].wrap(d, true);
   $('step').hidden = true;
@@ -114,7 +112,7 @@ function nextStep() {
 async function ready() {
   mode = 'ready';
   cur = null;
-  card({ title: `${dish.name} are ready`, hint: 'Have some, or wrap them up for someone' });
+  card({ title: dish.ready, hint: 'Have some, or wrap it up for someone' });
   show('ready');
   await dish.serve(d);
 }
@@ -130,7 +128,7 @@ function eat() {
 
 function count() {
   const left = dish.eatables(d).length;
-  if (left) card({ title: 'Have some', hint: `Tap a dumpling · ${left} left` });
+  if (left) card({ title: 'Have some', hint: `Tap a ${dish.piece} · ${left} left` });
   else {
     mode = 'after';
     card({ title: 'All gone', hint: gift ? `Say thank you to ${gift.f}` : 'Happy and full. Cook another round?' });
@@ -158,7 +156,7 @@ function dec(s) {
 
 $('giftBtn').addEventListener('click', async () => {
   show();
-  card({ title: 'Wrapping it up', hint: 'Lid on, tied with red string' });
+  card({ title: 'Wrapping it up', hint: dish.wrapHint });
   await dish.wrap(d);
   card({ title: 'Send it to someone', hint: 'They open the link and get to eat it' });
   show('giftSheet');
@@ -170,11 +168,11 @@ $('giftForm').addEventListener('submit', async (e) => {
   const f = $('fromInput').value.trim();
   if (!f) return $('fromInput').focus();
   const url = `${location.origin}/kitchen/?gift=${enc({ d: dish.id, f, t: $('toInput').value.trim(), m: $('noteInput').value.trim() })}`;
-  const text = `${f} made you ${dish.name.toLowerCase()} for Chinese New Year`;
+  const text = `${f} cooked you ${dish.name.toLowerCase()}`;
   $('linkOut').value = url;
   $('linkRow').hidden = false;
   if (navigator.share) {
-    try { await navigator.share({ title: `${dish.name} ${dish.zh}`, text, url }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    try { await navigator.share({ title: `${dish.name} · Little kitchen`, text, url }); return; } catch (err) { if (err.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (err) { $('linkOut').select(); }
 });
@@ -190,7 +188,7 @@ function openGift(g) {
   k.reset();
   d = dish.setupServed(k);
   dish.wrap(d, true);
-  card({ title: `${g.f} made you ${dish.name.toLowerCase()}`, hint: 'Tap the steamer to open it' });
+  card({ title: `${g.f} cooked you ${dish.name.toLowerCase()}`, hint: dish.openHint });
   $('noteFrom').textContent = g.t ? `To ${g.t}, from ${g.f}` : `From ${g.f}`;
   $('noteText').textContent = g.m;
   $('noteText').hidden = !g.m;

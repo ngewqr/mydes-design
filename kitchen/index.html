@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Reunion kitchen · MYDES</title>
-<meta name="description" content="Cook a Chinese New Year dish in your browser: fold dumplings, fill the steamer, pour the vinegar. Then eat them, or send them to someone as a gift.">
+<title>Little kitchen · MYDES</title>
+<meta name="description" content="A small cooking game in your browser. Cook a dish step by step with your fingers, then eat it, or send it to someone as a gift.">
 <meta name="theme-color" content="#EFE6D8">
 <meta property="og:site_name" content="MYDES">
-<meta property="og:title" content="Reunion kitchen 团圆厨房">
-<meta property="og:description" content="Cook a Chinese New Year dish, then eat it or send it to someone you miss.">
+<meta property="og:title" content="Little kitchen">
+<meta property="og:description" content="Cook a dish with your fingers, then eat it or send it to someone.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bymydes.com/kitchen/">
 <meta property="og:image" content="https://bymydes.com/assets/kitchen-share.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A bamboo steamer of dumplings with a dish of vinegar. Reunion kitchen, bymydes.com/kitchen">
+<meta property="og:image:alt" content="A bamboo steamer of dumplings with a dish of vinegar. Little kitchen, bymydes.com/kitchen">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Reunion kitchen 团圆厨房">
-<meta name="twitter:description" content="Cook a Chinese New Year dish, then eat it or send it to someone you miss.">
+<meta name="twitter:title" content="Little kitchen">
+<meta name="twitter:description" content="Cook a dish with your fingers, then eat it or send it to someone.">
 <meta name="twitter:image" content="https://bymydes.com/assets/kitchen-share.jpg">
 <link rel="canonical" href="https://bymydes.com/kitchen/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23C8281E'/%3E%3Cpath d='M7 19c2-6 16-6 18 0-3 3-15 3-18 0z' fill='%23F6EEDD'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23B5532A'/%3E%3Cpath d='M7 19c2-6 16-6 18 0-3 3-15 3-18 0z' fill='%23F6EEDD'/%3E%3C/svg%3E">
 <link rel="preload" href="/assets/fonts/Urbanist-Medium.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/css/kitchen.css?v=202612090444">
 <script type="importmap">
@@ -61,11 +61,8 @@
 
 <header class="top">
   <a href="/" class="logo" aria-label="MYDES home"></a>
-  <h1>Reunion kitchen <span lang="zh">团圆厨房</span></h1>
-  <button id="musicBtn" class="chip music" type="button" aria-pressed="false" data-src="/assets/cny-music.mp3" data-label="Chinese New Year music" aria-label="Play Chinese New Year music" title="Play music">
-    <svg class="icon-off" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
-    <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-  </button>
+  <h1>Little kitchen</h1>
+  <span class="logo-pad" aria-hidden="true"></span>
 </header>
 
 <section id="step" class="step" aria-live="polite" hidden>
@@ -81,9 +78,9 @@
 </footer>
 
 <section id="menu" class="sheet menu" hidden aria-labelledby="menuTitle">
-  <p class="kicker">Chinese New Year 2027</p>
-  <h2 id="menuTitle">What's for reunion dinner? <span lang="zh">团圆饭</span></h2>
-  <p class="hint">Cook a dish with your fingers, then eat it, or wrap it up and send it to someone you miss.</p>
+  <p class="kicker">Little kitchen</p>
+  <h2 id="menuTitle">What are we cooking?</h2>
+  <p class="hint">Cook a dish with your fingers, then eat it, or wrap it up and send it to someone.</p>
   <div id="dishes" class="dishes"></div>
 </section>
 
@@ -125,6 +122,5 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><p class="noscript">The kitchen needs JavaScript and WebGL.</p></noscript>
 <script type="module" src="/js/kitchen/app.js?v=202612090444"></script>
-<script type="module" src="/js/music.js?v=202612090444"></script>
 </body>
 </html>

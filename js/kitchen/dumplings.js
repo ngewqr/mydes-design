@@ -22,8 +22,12 @@ const slot = (i) => {
 export const dumplings = {
   id: 'dumplings',
   name: 'Dumplings',
-  zh: '饺子',
-  blurb: 'Folded like old silver ingots, for a year of plenty',
+  blurb: 'Pleat them, steam them, dip them in vinegar',
+  color: '#B5532A',
+  piece: 'dumpling',
+  ready: 'Dumplings are ready',
+  wrapHint: 'Lid on, tied with string',
+  openHint: 'Tap the steamer to open it',
 
   setup(k) {
     const d = { k, wrappers: [], dollops: [], dumplings: [], placed: 0 };
