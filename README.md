@@ -55,7 +55,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - Each dish is one module (`js/kitchen/dumplings.js` and so on) registered in `DISHES` in `app.js`. A dish exports `id`, `name`, `blurb`, `color` (menu tile), `piece` ("Tap a dumpling"), optional `noun` (for "cooked you …" when lowercasing the name is wrong), `ready`, `wrapHint`, `openHint`, optional `photo(d)` (the object the menu picture frames; default: the biggest thing on the table), and the functions `setup`, `steps`, `serve`, `setupServed`, `wrap`, `unwrap`, `eatables` and `bite`. Every step has a skip ("Do this step for me").
 - `?dish=<id>` starts cooking straight away.
 - Gift links carry the dish, names and note in the URL (`?gift=`), so nothing is stored. Opening one shows the note, uncovers the dish and lets the person eat.
-- Share image: `assets/kitchen-share.jpg` (1200×630).
+- Share image: `assets/kitchen-share-2.jpg` (1200×630).
 
 ## Accessibility
 
