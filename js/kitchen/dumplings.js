@@ -73,6 +73,12 @@ export const dumplings = {
         this.apply(d, ui);
       },
       up() { this.lastAngle = null; },
+      // Two fingers turning on the screen stir as well.
+      twist(d, a, ui) {
+        d.filling.userData.bits.rotation.y -= a * 4;
+        d.stir += Math.abs(a) * 4 / (Math.PI * 2 * 2.5);
+        this.apply(d, ui);
+      },
       async skip(d, ui) {
         const from = d.stir;
         await d.k.tween(900, (e) => { d.stir = from + (1 - from) * e; d.filling.userData.bits.rotation.y -= 0.12; this.apply(d, ui); });
@@ -123,7 +129,8 @@ export const dumplings = {
     },
     {
       title: 'Fold and pinch',
-      hint: 'Tap each one to fold it shut',
+      hint: 'Pinch with two fingers to fold each one, or tap it',
+      start(d) { this.squeeze = 1; },
       async fold(d, w, ui) {
         w.userData.folded = true;
         w.visible = false;
@@ -142,8 +149,31 @@ export const dumplings = {
         const w = dumplings.steps[1].nearest(d, e, d.wrappers.filter((x) => !x.userData.folded));
         if (w) this.fold(d, w, ui);
       },
+      // A pinch closes the next open wrapper: it creases as the fingers come together.
+      twoDown(d) {
+        this.squeeze = 1;
+        this.target = d.wrappers.find((x) => !x.userData.folded) || null;
+      },
+      pinch(d, r, ui) {
+        const w = this.target;
+        if (!w || w.userData.folded) return;
+        this.squeeze *= r;
+        const t = Math.min(1, Math.max(0, (1 - this.squeeze) / 0.4));
+        w.scale.set(1, 1, 1 - 0.45 * t);
+        w.userData.dollop.scale.set(1, 1 + 0.6 * t, 1 - 0.3 * t);
+        if (t >= 1) {
+          w.scale.set(1, 1, 1);
+          this.fold(d, w, ui);
+          this.squeeze = 1;
+          this.target = d.wrappers.find((x) => !x.userData.folded) || null;
+        }
+      },
+      twoUp(d) {
+        const w = this.target;
+        if (w && !w.userData.folded) { w.scale.set(1, 1, 1); w.userData.dollop.scale.set(1, 1, 1); }
+      },
       async skip(d, ui) {
-        for (const w of d.wrappers.filter((x) => !x.userData.folded)) { this.fold(d, w, ui); await wait(120); }
+        for (const w of d.wrappers.filter((x) => !x.userData.folded)) { w.scale.set(1, 1, 1); this.fold(d, w, ui); await wait(120); }
       }
     },
     {
@@ -262,8 +292,10 @@ export const dumplings = {
     {
       title: 'Dipping sauce',
       hint: 'Press and hold to pour the vinegar',
+      hintTilt: 'Tilt your phone to pour the vinegar',
       async start(d) {
         this.pour = 0;
+        this.lean = 0;
         this.held = false;
         this.finished = false;
         d.dish = M.dipDish();
@@ -279,12 +311,13 @@ export const dumplings = {
       },
       pourTick(d, dt) {
         const b = d.bottle;
-        const target = this.held ? 1 : 0;
+        // Holding pours fully; tilting the phone pours as far as it leans (either way).
+        const target = this.held ? 1 : Math.min(1, this.lean * 1.6);
         b.userData.tilt = (b.userData.tilt || 0) + (target - (b.userData.tilt || 0)) * Math.min(1, dt * 8);
         const t = b.userData.tilt;
         b.position.set(DISH.x + 0.95 - 0.65 * t, 0.9 * t, DISH.z - 0.4 + 0.2 * t);
         b.rotation.z = 1.95 * t;
-        if (this.held && t > 0.8 && this.pour < 1) {
+        if (t > 0.8 && this.pour < 1) {
           this.pour = Math.min(1, this.pour + dt / 1.6);
           this.ui.progress(this.pour);
           const s = d.dish.userData.sauce;
@@ -308,8 +341,9 @@ export const dumplings = {
       },
       down() { this.held = true; },
       up() { this.held = false; },
+      tilt(d, t) { this.lean = Math.max(Math.abs(t.x), Math.abs(t.y)); },
       async skip() { this.held = true; },
-      end() { this.held = false; }
+      end() { this.held = false; this.lean = 0; }
     }
   ],
 
