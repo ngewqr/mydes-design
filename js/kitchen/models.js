@@ -64,28 +64,119 @@ export function bowl(r = 1.1) {
   return shade(g);
 }
 
-// Pork, chives and ginger, in chunks that come together as you stir.
-export function filling(r = 0.78) {
+// Filling ingredients the cook can pick, each with its own little chunk shape.
+export const FILLINGS = {
+  pork: { name: 'Pork', color: 0xC4846A, geo: () => new THREE.IcosahedronGeometry(0.11, 1) },
+  prawn: { name: 'Prawn', color: 0xF0957A, geo: () => new THREE.TorusGeometry(0.075, 0.038, 8, 14, Math.PI * 1.35) },
+  cabbage: { name: 'Cabbage', color: 0xCFE0A0, geo: () => new THREE.BoxGeometry(0.2, 0.03, 0.14) },
+  chive: { name: 'Chive', color: 0x5E8F3C, geo: () => new THREE.CylinderGeometry(0.025, 0.025, 0.24, 6) },
+  mushroom: { name: 'Mushroom', color: 0x8A6040, geo: () => new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2) },
+  tofu: { name: 'Tofu', color: 0xF2EBD6, geo: () => new THREE.BoxGeometry(0.12, 0.12, 0.12) },
+  ginger: { name: 'Ginger', color: C.ginger, geo: () => new THREE.BoxGeometry(0.06, 0.06, 0.06) }
+};
+const fillGeo = {};
+const fillMat = {};
+
+// One chunk of a filling ingredient.
+export function fillingBit(id) {
+  const f = FILLINGS[id];
+  fillGeo[id] = fillGeo[id] || f.geo();
+  fillMat[id] = fillMat[id] || mat(f.color, { roughness: 0.8 });
+  const m = new THREE.Mesh(fillGeo[id], fillMat[id]);
+  m.castShadow = true;
+  return m;
+}
+
+// A small heap of one ingredient, for its chip.
+export function fillingHeap(id) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 9; i++) {
+    const m = fillingBit(id);
+    const a = i * 2.4, r = i ? 0.12 + (i % 3) * 0.05 : 0;
+    m.position.set(Math.cos(a) * r, 0.05 + (i % 2) * 0.06, Math.sin(a) * r);
+    m.rotation.set(i * 0.7, i * 1.3, 0);
+    m.scale.setScalar(1.3);
+    g.add(m);
+  }
+  return g;
+}
+
+// The colour of the stirred filling: a blend of what went in, by how much of each.
+export function fillingColor(counts) {
+  const out = new THREE.Color(0, 0, 0);
+  let n = 0;
+  // Greens and ginger end up as specks, so they colour the mix less than meat and prawn do.
+  const weight = { chive: 0.3, cabbage: 0.4, ginger: 0.25 };
+  for (const [id, c] of Object.entries(counts)) {
+    if (!c) continue;
+    const col = new THREE.Color(FILLINGS[id].color);
+    const w = c * (weight[id] || 1);
+    out.r += col.r * w; out.g += col.g * w; out.b += col.b * w;
+    n += w;
+  }
+  return n ? out.multiplyScalar(1 / n) : new THREE.Color(C.filling);
+}
+
+// Minced filling: the blended colour with specks of each ingredient that went in (greens show as flecks).
+export function fillingTexture(counts) {
+  const base = '#' + fillingColor(counts).getHexString();
+  const ids = Object.entries(counts).filter(([, c]) => c > 0);
+  const total = ids.reduce((a, [, c]) => a + c, 0) || 1;
+  return canvasTexture(128, 128, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 140; i++) {
+      g.fillStyle = `rgba(${i % 2 ? '255,240,225' : '70,35,20'},0.12)`;
+      g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 0, Math.PI * 2); g.fill();
+    }
+    for (const [id, c] of ids) {
+      g.fillStyle = '#' + new THREE.Color(FILLINGS[id].color).getHexString();
+      for (let i = 0; i < Math.round(160 * c / total); i++) {
+        const x = Math.random() * w, y = Math.random() * h, r = 1 + Math.random() * 2.2;
+        g.beginPath(); g.ellipse(x, y, r * 1.6, r, Math.random() * 3, 0, Math.PI * 2); g.fill();
+      }
+    }
+  });
+}
+
+// Paints a filling mesh with the cook's own mix.
+export function paintFilling(m, tex) {
+  if (!tex) return;
+  m.material.map = tex;
+  m.material.color.setHex(0xffffff);
+  m.material.needsUpdate = true;
+}
+
+// The filling bowl's contents: a mound that rises as it is stirred, and the loose chunks on top.
+// With no ingredients given it starts empty, and the cook drops chunks in.
+export function filling(r = 0.78, counts = null) {
   const g = new THREE.Group();
   const mound = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16), mat(C.filling, { roughness: 0.85 }));
   mound.scale.set(1, 0.32, 1);
   mound.position.y = 0.2;
   g.add(mound);
   const bits = new THREE.Group();
-  const geo = new THREE.IcosahedronGeometry(0.12, 1);
-  const cols = [C.filling, C.filling, C.filling, C.chive, C.chive, C.ginger];
-  for (let i = 0; i < 80; i++) {
-    const m = new THREE.Mesh(geo, mat(cols[i % cols.length], { roughness: 0.8 }));
-    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * 0.85;
-    m.position.set(Math.cos(a) * d, 0.3 + Math.random() * 0.08, Math.sin(a) * d);
-    m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-    m.scale.setScalar(0.7 + Math.random() * 0.8);
-    m.userData.home = m.position.clone();
-    bits.add(m);
-  }
   g.add(bits);
-  g.userData = { mound, bits };
+  g.userData = { mound, bits, r };
+  if (counts) {
+    for (const [id, c] of Object.entries(counts)) for (let i = 0; i < c * 10; i++) addBit(g, id);
+    paintFilling(mound, fillingTexture(counts));
+  }
   return shade(g);
+}
+
+// Drops one chunk of an ingredient into the bowl's filling.
+export function addBit(f, id, born = 0) {
+  const { bits, r } = f.userData;
+  const m = fillingBit(id);
+  const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * 0.85;
+  m.position.set(Math.cos(a) * d, 0.3 + Math.random() * 0.08, Math.sin(a) * d);
+  m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+  m.userData.size = 0.6 + Math.random() * 0.5;
+  m.scale.setScalar(m.userData.size);
+  m.userData.home = m.position.clone();
+  m.userData.born = born;
+  bits.add(m);
+  return m;
 }
 
 export function wrapper() {
@@ -94,8 +185,9 @@ export function wrapper() {
   return shade(m);
 }
 
-export function dollop() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 12), mat(C.filling, { roughness: 0.85 }));
+export function dollop(color = C.filling, tex = null) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 12), mat(color, { roughness: 0.85 }));
+  paintFilling(m, tex);
   m.scale.set(1, 0.55, 1);
   return shade(m);
 }
@@ -123,15 +215,39 @@ function dumplingGeometry() {
   return geo;
 }
 
-export function dumpling() {
+// A dumpling, with its filling hidden inside: the filling shows through a little once steamed,
+// and spills out of a split (userData.spill) if it bursts.
+export function dumpling(fill = C.filling, tex = null) {
   const m = new THREE.Mesh(dumplingGeometry(), mat(C.wrapper, { roughness: 0.75 }));
+  m.userData.fill = new THREE.Color(fill);
+  const spill = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 10), mat(fill, { roughness: 0.45 }));
+  spill.scale.set(1.3, 0.35, 0.9);
+  spill.position.set(0.12, 0.08, 0.26);
+  spill.visible = false;
+  paintFilling(spill, tex);
+  m.add(spill);
+  m.userData.spill = spill;
   return shade(m);
 }
 
-export function steam(d) {
-  d.material.color.setHex(C.steamed);
-  d.material.roughness = 0.32;
-  d.material.emissive = new THREE.Color(0x2A2418);
+// Raw (t = 0) to steamed (t = 1): the floury wrapper turns glossy and the filling shows through.
+const RAW = new THREE.Color(C.wrapper), STEAMED = new THREE.Color(C.steamed);
+export function cookDumpling(d, t) {
+  const done = STEAMED.clone().lerp(d.userData.fill || new THREE.Color(C.filling), 0.3);
+  d.material.color.copy(RAW).lerp(done, t);
+  d.material.roughness = 0.75 - 0.43 * t;
+  d.material.emissive = d.material.emissive || new THREE.Color();
+  d.material.emissive.setHex(0x2A2418).multiplyScalar(t);
+}
+
+export function steam(d) { cookDumpling(d, 1); }
+
+// A burst dumpling: split along the side with the filling oozing out.
+export function burst(d) {
+  d.userData.burst = true;
+  d.userData.spill.visible = true;
+  const s = d.userData.base || d.scale;
+  d.scale.set(s.x * 1.08, s.y * 0.72, s.z * 1.18);
 }
 
 export function steamer(r = 1.55) {
@@ -212,23 +328,49 @@ export function dipDish() {
   }
   ginger.visible = false;
   g.add(ginger);
-  g.userData = { sauce, ginger };
+  // Beads of chilli oil on top of the sauce, shown by how much was poured.
+  const chilli = new THREE.Group();
+  const bead = new THREE.CircleGeometry(0.024, 12);
+  for (let i = 0; i < 26; i++) {
+    const b = new THREE.Mesh(bead, mat(0xD2451E, { roughness: 0.2 }));
+    const a = i * 2.4, r = 0.05 + ((i * 37) % 26) / 26 * 0.3;
+    b.rotation.x = -Math.PI / 2;
+    b.position.set(Math.cos(a) * r, 0.003, Math.sin(a) * r);
+    b.scale.setScalar(0.7 + (i % 4) * 0.25);
+    b.visible = false;
+    chilli.add(b);
+  }
+  g.add(chilli);
+  // Sauce that ran over the rim, spreading on the table.
+  const puddle = new THREE.Mesh(new THREE.CircleGeometry(0.5, 40), mat(C.vinegar, { roughness: 0.1 }));
+  puddle.rotation.x = -Math.PI / 2;
+  puddle.position.y = 0.006;
+  puddle.visible = false;
+  g.add(puddle);
+  g.userData = { sauce, ginger, chilli, puddle };
   return shade(g);
 }
 
-export function bottle() {
+export const SAUCES = {
+  vinegar: { name: 'Vinegar', color: C.vinegar, glass: C.vinegar, label: '#C8281E', ink: '#F6E7C8', char: '醋' },
+  soy: { name: 'Soy sauce', color: 0x1C0D06, glass: 0x24120A, label: '#E8B53C', ink: '#2A1208', char: '酱' },
+  chilli: { name: 'Chilli oil', color: 0xB8361A, glass: 0xC23A1A, label: '#F6E7C8', ink: '#C8281E', char: '辣' }
+};
+
+export function bottle(kind = 'vinegar') {
+  const k = SAUCES[kind];
   const g = new THREE.Group();
-  const glass = new THREE.Mesh(lathe([[0, 0], [0.22, 0], [0.24, 0.04], [0.24, 0.62], [0.2, 0.74], [0.09, 0.86], [0.08, 1.08], [0, 1.08]], 40), mat(C.vinegar, { roughness: 0.12 }));
+  const glass = new THREE.Mesh(lathe([[0, 0], [0.22, 0], [0.24, 0.04], [0.24, 0.62], [0.2, 0.74], [0.09, 0.86], [0.08, 1.08], [0, 1.08]], 40), mat(k.glass, { roughness: 0.12 }));
   const label = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.3, 40, 1, true), mat(0xffffff, {
     map: canvasTexture(256, 96, (c, w, h) => {
-      c.fillStyle = '#C8281E'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#F6E7C8'; c.font = '600 54px serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText('醋', w * 0.25, h / 2); c.fillText('醋', w * 0.75, h / 2);
+      c.fillStyle = k.label; c.fillRect(0, 0, w, h);
+      c.fillStyle = k.ink; c.font = '600 54px serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(k.char, w * 0.25, h / 2); c.fillText(k.char, w * 0.75, h / 2);
     }),
     roughness: 0.5
   }));
   label.position.y = 0.36;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 24), mat(C.red, { roughness: 0.4 }));
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 24), mat(kind === 'soy' ? 0xE8B53C : C.red, { roughness: 0.4 }));
   cap.position.y = 1.12;
   g.add(glass, label, cap);
   return shade(g);
