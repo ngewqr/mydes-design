@@ -3,6 +3,8 @@
 // travels inside its link.
 import { Kitchen } from './scene.js';
 import { touch, motion } from './gestures.js';
+import { Garnish } from './garnish.js';
+import { TOPPINGS, MENU } from './extras.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
 import { pancakes } from './pancakes.js';
@@ -22,6 +24,7 @@ const SOON = [
 
 const $ = (id) => document.getElementById(id);
 const k = new Kitchen($('table'));
+const gar = new Garnish(k);
 let dish = null, d = null, idx = -1, cur = null, mode = 'menu', busy = false, gift = null;
 
 // ---------- Step card ----------
@@ -57,7 +60,7 @@ const ui = {
 
 // Shows the named panels and hides the rest.
 function show(...ids) {
-  for (const s of ['menu', 'ready', 'after', 'giftSheet', 'giftNote']) $(s).hidden = !ids.includes(s);
+  for (const s of ['menu', 'ready', 'tops', 'after', 'giftSheet', 'giftNote']) $(s).hidden = !ids.includes(s);
   $('foot').hidden = mode !== 'cook';
 }
 
@@ -95,6 +98,7 @@ function menu() {
   gift = null;
   history.replaceState(null, '', location.pathname);
   k.reset();
+  gar.clear();
   pictures();
   // The table behind the menu: the first dish, covered and ready.
   d = DISHES[0].setupServed(k);
@@ -112,6 +116,7 @@ function pictures() {
   for (const x of DISHES) {
     try {
       k.reset();
+  gar.clear();
       const sd = x.setupServed(k);
       const url = k.snapshot(x.photo ? x.photo(sd) : null);
       const seal = document.querySelector(`.seal[data-dish="${x.id}"]`);
@@ -126,6 +131,7 @@ function pictures() {
   }
   k.snapshotDone();
   k.reset();
+  gar.clear();
 }
 
 // ---------- Cooking ----------
@@ -133,6 +139,7 @@ function cook(x) {
   dish = x;
   mode = 'cook';
   k.reset();
+  gar.clear();
   d = dish.setup(k);
   idx = -1;
   show();
@@ -154,11 +161,89 @@ function nextStep() {
 }
 
 async function ready() {
-  mode = 'ready';
+  mode = 'serving';
   cur = null;
   card({ title: dish.ready, hint: 'Have some, or wrap it up for someone' });
   show('ready');
   await dish.serve(d);
+  if (mode !== 'serving') return;
+  mode = 'ready';
+  tray();
+  show('ready', 'tops');
+}
+
+// ---------- Toppings ----------
+// Once the dish is ready the cook can pick a topping from the tray and tap, drag or shake to add it.
+let pick = null, lastAdd = null;
+const icons = new Map();
+
+function icon(id) {
+  if (icons.has(id)) return icons.get(id);
+  let url = null;
+  try {
+    const o = TOPPINGS[id].make(7);
+    o.position.set(0, 40, 0);
+    k.stage.add(o);
+    url = k.snapshot(o, 96);
+    k.stage.remove(o);
+  } catch (e) { url = null; }
+  icons.set(id, url);
+  return url;
+}
+
+function tray() {
+  const ids = MENU[dish.id] || [];
+  pick = null;
+  const chips = ids.map((id) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tchip';
+    b.dataset.top = id;
+    const sw = document.createElement('span');
+    sw.className = 'sw';
+    sw.style.background = TOPPINGS[id].swatch;
+    const url = icon(id);
+    if (url) { const img = new Image(); img.alt = ''; img.src = url; sw.append(img); }
+    b.append(sw, document.createTextNode(TOPPINGS[id].name));
+    b.addEventListener('click', () => { motion.request(); choose(id); });
+    return b;
+  });
+  k.snapshotDone();
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'tchip undo';
+  undo.id = 'undoTop';
+  undo.textContent = 'Undo';
+  undo.hidden = true;
+  undo.addEventListener('click', () => { gar.undo(); topHint(); });
+  $('tray').replaceChildren(...chips, undo);
+  $('tray').scrollLeft = 0;
+  topHint();
+}
+
+function choose(id) {
+  pick = id;
+  for (const c of $('tray').querySelectorAll('.tchip[data-top]')) c.classList.toggle('on', c.dataset.top === id);
+  // The first tap on a topping puts some on straight away, so it is clear what the tray does.
+  addTop(gar.hitRandom(dish.photo ? dish.photo(d) : null));
+}
+
+function addTop(hit, batch) {
+  if (!pick || !hit) return false;
+  if (gar.full) { topHint('That is plenty. Have some, or gift it'); return false; }
+  const ok = gar.add(pick, hit, batch ? { batch } : {});
+  if (ok) topHint();
+  return ok;
+}
+
+function topHint(t) {
+  const n = gar.count;
+  $('undoTop') && ($('undoTop').hidden = !n);
+  if (mode !== 'ready') return;
+  if (t) return card({ title: dish.ready, hint: t });
+  if (!pick) return card({ title: dish.ready, hint: 'Add some toppings, or have some now' });
+  const name = TOPPINGS[pick].name.toLowerCase();
+  card({ title: dish.ready, hint: `Tap or drag over the food to add ${name}${motion.live ? ', or shake' : ''}` });
 }
 
 $('skipBtn').addEventListener('click', () => { if (mode === 'cook' && cur && cur.skip) cur.skip(d, ui); });
@@ -166,15 +251,19 @@ $('skipBtn').addEventListener('click', () => { if (mode === 'cook' && cur && cur
 // ---------- Eating ----------
 function eat() {
   mode = 'eat';
+  pick = null;
   show();
   count();
 }
 
 function count() {
-  const left = dish.eatables(d).length;
+  const list = dish.eatables(d);
+  gar.rehome(list);
+  const left = list.length;
   if (left) card({ title: 'Have some', hint: `Tap a ${dish.piece} · ${left} left` });
   else {
     mode = 'after';
+    gar.sweep();
     card({ title: 'All gone', hint: gift ? `Say thank you to ${gift.f}` : 'Happy and full. Cook another round?' });
     $('againBtn').textContent = gift ? `Cook some for ${gift.f}` : 'Cook again';
     show('after');
@@ -194,11 +283,14 @@ function dec(s) {
     const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
     const x = DISHES.find((y) => y.id === o.d);
     if (!x) return null;
-    return { dish: x, f: clip(o.f, 40) || 'A friend', t: clip(o.t, 40), m: clip(o.m, 160) };
+    return { dish: x, f: clip(o.f, 40) || 'A friend', t: clip(o.t, 40), m: clip(o.m, 160), x: Array.isArray(o.x) ? o.x : [] };
   } catch (e) { return null; }
 }
 
 $('giftBtn').addEventListener('click', async () => {
+  if (mode !== 'ready' && mode !== 'serving') return;
+  mode = 'wrap';
+  pick = null;
   show();
   card({ title: 'Wrapping it up', hint: dish.wrapHint });
   await dish.wrap(d);
@@ -211,7 +303,7 @@ $('giftForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = $('fromInput').value.trim();
   if (!f) return $('fromInput').focus();
-  const url = `${location.origin}/kitchen/?gift=${enc({ d: dish.id, f, t: $('toInput').value.trim(), m: $('noteInput').value.trim() })}`;
+  const url = `${location.origin}/kitchen/?gift=${enc({ d: dish.id, f, t: $('toInput').value.trim(), m: $('noteInput').value.trim(), ...(gar.count ? { x: gar.save() } : {}) })}`;
   const text = `${f} cooked you ${dish.noun || dish.name.toLowerCase()}`;
   $('linkOut').value = url;
   $('linkRow').hidden = false;
@@ -230,7 +322,9 @@ function openGift(g) {
   dish = g.dish;
   mode = 'gift';
   k.reset();
+  gar.clear();
   d = dish.setupServed(k);
+  gar.load(g.x);
   dish.wrap(d, true);
   card({ title: `${g.f} cooked you ${dish.noun || dish.name.toLowerCase()}`, hint: dish.openHint });
   $('noteFrom').textContent = g.t ? `To ${g.t}, from ${g.f}` : `From ${g.f}`;
@@ -249,11 +343,17 @@ touch(canvas, {
     // A direct ?dish= or gift link never passed through the menu tap, so ask for the sensors on the first touch.
     motion.request();
     if (mode === 'cook') return call('down', e);
+    if (mode === 'ready' && pick) {
+      lastAdd = { x: e.clientX, y: e.clientY, batch: ++gar.batch };
+      addTop(gar.hitAt(e), lastAdd.batch);
+      return;
+    }
     if (mode === 'eat' && !busy) {
       const dm = k.pick(e, dish.eatables(d));
       if (!dm) return;
       busy = true;
       await dish.bite(d, dm);
+      gar.eaten(dm);
       busy = false;
       count();
     } else if (mode === 'gift' && !busy) {
@@ -265,8 +365,17 @@ touch(canvas, {
       eat();
     }
   },
-  move: (e) => call('move', e),
-  up: (e) => call('up', e),
+  move(e) {
+    if (mode === 'ready' && pick && lastAdd) {
+      // Dragging sprinkles a trail, a portion every so often.
+      if (Math.hypot(e.clientX - lastAdd.x, e.clientY - lastAdd.y) < 34) return;
+      lastAdd.x = e.clientX; lastAdd.y = e.clientY;
+      addTop(gar.hitAt(e), lastAdd.batch);
+      return;
+    }
+    call('move', e);
+  },
+  up(e) { lastAdd = null; call('up', e); },
   flick: (v) => call('flick', v),
   pinch: (r) => call('pinch', r),
   twist: (a) => call('twist', a),
@@ -274,7 +383,14 @@ touch(canvas, {
   twoUp: () => call('twoUp')
 });
 motion.onTilt = (t) => call('tilt', t);
-motion.onShake = (s) => call('shake', s);
+motion.onShake = (s) => {
+  if (mode === 'ready' && pick) {
+    const b = ++gar.batch;
+    for (let i = 0; i < 3; i++) addTop(gar.hitRandom(dish.photo ? dish.photo(d) : null), b);
+    return;
+  }
+  call('shake', s);
+};
 
 function toast(t) {
   const el = $('toast');
