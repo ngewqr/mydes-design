@@ -114,3 +114,20 @@ input:focus, textarea:focus { outline: 2px solid var(--red); outline-offset: 1px
 .tchip .sw { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex: none; }
 .tchip .sw img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tchip.undo { padding: 0 16px; color: var(--mute); }
+
+/* Heat gauge: raw, just right, overdone, ruined. The pin shows how far the food has cooked. */
+.heat { position: relative; display: flex; height: 22px; margin: 10px 0 2px; border-radius: 11px; overflow: hidden; font-size: 11px; line-height: 22px; color: rgba(42, 18, 8, .7); }
+.heat .z { flex: none; overflow: hidden; white-space: nowrap; }
+.heat .raw { width: 40%; background: #F1DFC4; }
+.heat .good { width: var(--good, 30%); background: #A9D18E; color: #24461A; }
+.heat .over { width: var(--over, 22%); background: #F0A35E; }
+.heat::after { content: ''; flex: 1; background: #3A2418; }
+.heat i { position: absolute; top: -2px; bottom: -2px; left: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px #fff; transition: left .1s linear; }
+#offBtn { min-width: 200px; }
+
+/* Amount meter: how much has gone in, against the band that works. Past the band is allowed. */
+.amt { position: relative; height: 22px; margin: 10px 0 2px; border-radius: 11px; background: #EFE3D1; overflow: hidden; }
+.amt b { position: absolute; top: 0; bottom: 0; background: rgba(120, 180, 90, .45); }
+.amt i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(162, 74, 28, .55); transition: width .12s linear, background-color .2s; }
+.amt i.much { background: rgba(200, 50, 30, .8); }
+.amt span { position: relative; display: block; font-size: 11px; line-height: 22px; color: var(--ink); }

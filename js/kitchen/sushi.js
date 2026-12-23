@@ -1,5 +1,8 @@
-// Sushi rolls: lay the nori on the bamboo mat, spread the rice, lay the fillings, roll it up with
-// the mat, slice the roll, pour the soy sauce. Eaten with chopsticks, or given in a bento box.
+// Sushi rolls: cook the rice (as much water as you like, off the heat when it is done), spread it
+// on the nori, lay any fillings you like, roll it up with the mat, slice, sesame, soy.
+// Amounts are free and have consequences: too much water makes mushy rice, too much rice and
+// filling won't close or bursts when sliced, too much soy is salty. Eaten with chopsticks, or
+// given in a bento box.
 import * as THREE from 'three';
 import { ease } from './scene.js';
 import * as M from './models.js';
@@ -39,8 +42,30 @@ const BOARD_TOP = 0.13;
 const SLOTS = [[-0.85, -0.72], [0, -0.72], [0.85, -0.72], [-0.85, 0.12], [0, 0.12], [0.85, 0.12]].map(([x, z]) => V(x, 0, z));
 const DISH = V(1.3, 0, 1.5);
 const LEAF = V(0.12, 0, 1.5);
-const KINDS = ['salmon', 'cucumber', 'avocado'];
-const STRIP_Z = { salmon: Z_NEAR - 0.3, cucumber: Z_NEAR - 0.47, avocado: Z_NEAR - 0.64 };
+const POT = V(0, 0, -0.2);
+const JUG = V(1.45, 0, 0.35);
+
+// The free amounts, and the bands that work.
+const WATER = [0.45, 0.72];       // water for the rice
+const RICE_OK = [0.45, 0.72];     // rice on the nori
+const FILL_EACH = 0.16;           // each filling strip
+const FILL_OK = [0.3, 0.52];      // two or three strips
+const SOY_OK = [0.35, 0.72];
+// How full the roll is (rice + fillings): past these it splits a little, bursts when sliced, or won't close.
+const FULL = { split: 1.3, burst: 1.5, open: 1.75 };
+
+const FILLINGS = [
+  { id: 'salmon', name: 'Salmon', swatch: '#F2875A' },
+  { id: 'tuna', name: 'Tuna', swatch: '#B8283A' },
+  { id: 'cucumber', name: 'Cucumber', swatch: '#4F8A35' },
+  { id: 'avocado', name: 'Avocado', swatch: '#C3D266' },
+  { id: 'crab', name: 'Crab stick', swatch: '#E0503A' },
+  { id: 'egg', name: 'Egg', swatch: '#F4C64A' }
+].map((x) => ({ ...x, make: () => Z.fillingSource(x.id) }));
+
+// A press that poured nothing counts as a tap ("that's enough").
+const tap = (step, now) => step.pressFrom != null && now - step.pressFrom < 0.005;
+const RAW_RICE = new THREE.Color(Z.S.rawRice), COOKED_RICE = new THREE.Color(0xFBF9F2);
 
 function addSticks(d) {
   d.sticks = M.chopsticks();
@@ -100,7 +125,9 @@ export const sushi = {
     const d = { k, strips: [], pieces: [], root: makeRoot(k) };
     d.mat = Z.bambooMat();
     d.mat.position.set(0, 0, MAT_Z);
+    d.mat.visible = false;
     d.root.add(d.mat);
+    d.fill = [];
 
     // Everything that lies flat on the mat is cut away behind the roll as it rolls up.
     d.clip = new THREE.Plane(V(0, 0, -1), 10);
@@ -131,32 +158,40 @@ export const sushi = {
     d.cells = [];
     const cw = rw / GX, cd = rd / GZ;
     for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) {
-      const c = { x: RICE.x0 + (ix + 0.5) * cw, z: RICE.z0 + (iz + 0.5) * cd, covered: false, grains: [] };
+      const c = { x: RICE.x0 + (ix + 0.5) * cw, z: RICE.z0 + (iz + 0.5) * cd, covered: false, depth: 0, shown: false, grains: [] };
       for (let j = 0; j < PER; j++) {
         const id = d.cells.length * PER + j;
         d.grains.setMatrixAt(id, zero);
-        c.grains.push({ id, p: V(c.x + (Math.random() - 0.5) * cw * 1.1, 0.02 + Math.random() * 0.025, c.z - MAT_Z + (Math.random() - 0.5) * cd * 1.1), r: Math.random() * Math.PI, s: 0.8 + Math.random() * 0.45 });
+        c.grains.push({ id, p: V(c.x + (Math.random() - 0.5) * cw * 1.1, 0, c.z - MAT_Z + (Math.random() - 0.5) * cd * 1.1), h: Math.random(), r: Math.random() * Math.PI, s: 0.8 + Math.random() * 0.45 });
       }
       d.cells.push(c);
     }
     d.cellSize = { cw, cd };
     d.sheet.add(d.grains);
     d.grainAnims = [];
+    d.dirty = new Set();
     const dummy = new THREE.Object3D();
+    // Grains pop up where rice lands; where it is piled on thick they sit higher and bigger.
+    const place = (c, pop) => {
+      const D = Math.min(3, c.depth);
+      for (const g of c.grains) {
+        dummy.position.set(g.p.x, 0.02 + g.h * (0.025 + 0.07 * Math.max(0, D - 0.8)) + Math.max(0, D - 1) * 0.025, g.p.z);
+        dummy.rotation.set(0, g.r, 0.15);
+        dummy.scale.setScalar(Math.max(0.001, g.s * pop * (d.grainSize || 1) * (0.65 + 0.35 * Math.min(1, D))));
+        dummy.updateMatrix();
+        d.grains.setMatrixAt(g.id, dummy.matrix);
+      }
+    };
     k.tickers.add(d.grainTick = (dt, now) => {
-      if (!d.grainAnims.length) return;
+      if (!d.grainAnims.length && !d.dirty.size) return;
       d.grainAnims = d.grainAnims.filter((a) => {
         const t = Math.min(1, (now - a.t0) / 300);
-        const s = Math.max(0.001, ease.back(t));
-        for (const g of a.c.grains) {
-          dummy.position.copy(g.p);
-          dummy.rotation.set(0, g.r, 0.15);
-          dummy.scale.setScalar(g.s * s);
-          dummy.updateMatrix();
-          d.grains.setMatrixAt(g.id, dummy.matrix);
-        }
+        place(a.c, ease.back(t));
+        a.c.popping = t < 1;
         return t < 1;
       });
+      for (const c of d.dirty) if (!c.popping) place(c, 1);
+      d.dirty.clear();
       d.grains.instanceMatrix.needsUpdate = true;
     });
 
@@ -173,47 +208,190 @@ export const sushi = {
     d.sheet.position.set(STACK.x, 0.045, STACK.z);
     d.sheet.rotation.y = 0.3;
     d.sheet.scale.setScalar(0.42);
+    d.stack.visible = d.sheet.visible = false;
     d.root.add(d.stack, d.sheet);
     return d;
   },
 
   steps: [
     {
-      title: 'Lay the nori',
-      hint: 'Tap to put the nori on the mat',
-      start() { this.done = false; },
-      async lay(d, ui) {
-        if (this.done) return;
-        this.done = true;
+      title: 'Cook the rice',
+      hint: 'Press and hold to pour in water. Tap when you have enough',
+      hintTilt: 'Tilt the phone to pour in water. Tap when you have enough',
+      async start(d, ui) {
         const { k } = d;
-        ui.progress(1);
-        const r0 = d.sheet.rotation.y;
-        k.tween(650, (e) => { d.sheet.scale.setScalar(0.42 + 0.58 * e); d.sheet.rotation.y = r0 * (1 - e); });
-        await k.fly(d.sheet, SHEET, 650, 1.1);
-        await k.tween(220, (e) => { d.sheet.position.y = SHEET.y + Math.sin(Math.PI * e) * 0.03; });
+        this.phase = 'water';
+        this.tick = null;
+        this.held = false;
+        this.tilted = 0;
+        this.water = 0;
+        this.drip = 0;
+        this.downAt = 0;
+        this.h = null;
+        d.burner = Z.burner();
+        d.burner.position.copy(POT);
+        d.pot = Z.ricePot();
+        d.pot.position.set(POT.x, 0.12, POT.z);
+        d.jug = Z.waterJug();
+        d.jug.position.copy(JUG);
+        for (const o of [d.burner, d.pot, d.jug]) { o.scale.setScalar(0.001); d.root.add(o); }
+        this.amt = ui.amount({ label: 'Water', ideal: WATER });
+        pop(k, d.burner, 1, 380);
+        pop(k, d.pot, 1, 420);
+        await pop(k, d.jug, 1, 420);
+        k.tickers.add(this.tick = (dt) => this.frame(d, ui, dt));
+      },
+      // Water level in the pot, from the water poured and how much the rice has drunk.
+      level(d, cooked) {
+        const u = d.pot.userData;
+        const riceH = 0.11 + 0.12 * cooked;
+        u.rice.scale.y = riceH;
+        const left = Math.max(0, this.water - 0.6 * cooked);
+        u.water.visible = left > 0.01;
+        u.water.position.y = 0.065 + riceH + left * 0.3;
+      },
+      frame(d, ui, dt) {
+        const { k } = d;
+        if (this.phase === 'water') {
+          const j = d.jug;
+          const target = this.held && performance.now() - this.downAt > 150 ? 1 : this.tilted;
+          j.userData.t = (j.userData.t || 0) + (target - (j.userData.t || 0)) * Math.min(1, dt * 8);
+          const t = j.userData.t;
+          j.position.set(JUG.x - 0.55 * t, 0.85 * t, JUG.z - 0.2 * t);
+          j.rotation.z = 1.7 * t;
+          if (t > 0.8) {
+            this.water += dt / 2.6;
+            this.amt.set(this.water);
+            this.level(d, 0);
+            this.drip += dt;
+            if (this.drip > 0.05) {
+              this.drip = 0;
+              const dr = Z.waterDrop();
+              dr.position.copy(j.position).add(V(-0.45, 0.25, 0));
+              d.root.add(dr);
+              k.fly(dr, V(POT.x + 0.3 + Math.random() * 0.2, 0.3 + this.water * 0.3, POT.z + (Math.random() - 0.5) * 0.2), 220, 0, easeIn).then(() => d.root.remove(dr));
+            }
+          }
+        } else if (this.phase === 'cook') {
+          const h = this.h;
+          const L = Math.min(1, h.level);
+          if (h.level < 1) {
+            this.level(d, L);
+            d.pot.userData.rice.material.color.copy(RAW_RICE).lerp(COOKED_RICE, L);
+          }
+          for (const f of d.burner.userData.flames.children) f.scale.y = f.userData.k * (0.8 + Math.random() * 0.4);
+          if (Math.random() < dt * (1 + L * 5)) k.puff(V(POT.x + (Math.random() - 0.5) * 0.6, 1.0, POT.z), 0.5, 0.5 + L * 0.4);
+          // The lid rattles once it is bubbling hard.
+          const lid = d.pot.userData.lid;
+          lid.position.y = 0.66 + (L > 0.6 ? Math.abs(Math.sin(performance.now() / 70)) * 0.02 * L : 0);
+        }
+      },
+      async startCook(d, ui) {
+        if (this.phase !== 'water') return;
+        if (this.water < 0.05) { ui.hint('Pour in some water first'); return; }
+        this.phase = 'lid';
+        this.held = false;
+        const { k } = d;
+        const v = this.amt.verdict();
+        d.water = v;
+        k.fly(d.jug, V(4.5, 0, JUG.z), 500, 0.3).then(() => { d.jug.visible = false; });
+        const lid = d.pot.userData.lid;
+        lid.visible = true;
+        lid.position.y = 1.4;
+        await k.tween(380, (e) => { lid.position.y = 1.4 - (1.4 - 0.66) * e; }, easeIn);
+        d.burner.userData.flames.visible = true;
+        // Too little water: the bottom catches sooner.
+        this.h = ui.heat({ food: 'rice', kind: 'burn', ruin: 'burnt', cookS: 6, goodS: v === 'little' ? 2.6 : 3.6, overS: 2.5, objects: [d.pot.userData.rice], action: 'Take it off the heat' });
+        this.phase = 'cook';
+        const how = await this.h.done;
+        this.phase = 'done';
+        d.burner.userData.flames.visible = false;
+        if (how === 'over') { d.scorched = true; ui.flaw('Rice caught on the bottom: a bit scorched'); }
+        if (v === 'much') { d.mushy = true; ui.flaw('Too much water: the rice is mushy'); }
+        if (v === 'little') { d.hard = true; ui.flaw('Too little water: the rice is a bit hard'); }
+        await k.tween(380, (e) => { lid.position.set(0.9 * e, 0.66 + e * 0.8, -0.3 * e); lid.rotation.z = -0.6 * e; });
+        for (let i = 0; i < 5; i++) k.puff(V(POT.x, 0.9, POT.z), 0.6, 0.8);
+        await wait(350);
         ui.next();
       },
-      down(d, e, ui) { this.lay(d, ui); },
-      skip(d, ui) { this.lay(d, ui); }
+      tilt(d, t) { if (this.phase === 'water') this.tilted = Math.min(1, Math.max(Math.abs(t.x), Math.abs(t.y)) * 1.8); },
+      down() { this.held = true; this.downAt = performance.now(); this.pressFrom = this.water; },
+      up(d, e, ui) {
+        this.held = false;
+        if (tap(this, this.water) && this.phase === 'water') this.startCook(d, ui);
+      },
+      // A flick up lifts the pot off the heat, like the button.
+      flick(d, v) { if (this.h && this.phase === 'cook' && v.vy < -400) this.h.takeOff(); },
+      async skip(d, ui) {
+        if (this.phase !== 'water') return;
+        while (!this.tick) await wait(50);
+        this.held = true;
+        this.downAt = 0;
+        while (this.water < 0.58 && this.phase === 'water') await wait(30);
+        this.held = false;
+        this.startCook(d, ui);
+      },
+      end(d) { d.k.tickers.delete(this.tick); this.tick = null; this.held = false; this.tilted = 0; }
     },
     {
       title: 'Spread the rice',
-      hint: 'Drag over the nori to spread the rice',
-      async start(d) {
+      hint: 'Drag over the nori to spread rice. Tap the bowl when you have enough',
+      async start(d, ui) {
         const { k } = d;
         this.last = null;
         this.finished = false;
-        k.fly(d.stack, V(5, 0, STACK.z), 600, 0.3).then(() => { d.stack.visible = false; });
+        this.ready = false;
+        this.total = 0;
+        this.amt = ui.amount({ label: 'Rice', ideal: RICE_OK });
+        k.fly(d.pot, V(-5, 0.12, POT.z), 600, 0.4).then(() => { d.pot.visible = false; });
+        k.fly(d.burner, V(5, 0, POT.z), 600, 0.2).then(() => { d.burner.visible = false; });
+        // The cooked rice shows how it went: glossy and grey when mushy, small and pale when hard.
+        const gm = d.grains.material;
+        if (d.mushy) { gm.color.setHex(0xE9E5DA); gm.roughness = 0.25; d.grainSize = 1.15; }
+        if (d.hard) { gm.color.setHex(0xF2EFE7); d.grainSize = 0.82; }
+        if (d.scorched) gm.color.lerp(new THREE.Color(0xE8D6B4), 0.5);
         d.bowl = Z.riceBowl();
         d.bowl.position.copy(BOWL);
         d.bowl.scale.setScalar(0.001);
+        d.bowl.userData.rice.material = d.bowl.userData.rice.material.clone();
+        d.bowl.userData.rice.material.color.copy(gm.color);
         d.paddle = Z.paddle();
         d.paddle.position.set(BOWL.x + 0.2, 0.62, BOWL.z + 0.25);
         d.paddle.rotation.set(-0.5, 0.4, 0);
         d.paddle.scale.setScalar(0.001);
+        d.mat.visible = d.stack.visible = d.sheet.visible = true;
+        d.mat.scale.setScalar(0.001);
+        d.stack.scale.setScalar(0.001);
+        d.sheet.scale.setScalar(0.001);
         d.root.add(d.bowl, d.paddle);
-        pop(k, d.bowl, 0.95, 450);
-        await pop(k, d.paddle, 1, 450);
+        pop(k, d.mat, 1, 450);
+        pop(k, d.stack, 0.42, 400);
+        await pop(k, d.sheet, 0.42, 400);
+        // The top sheet slides onto the mat.
+        const r0 = d.sheet.rotation.y;
+        k.tween(600, (e) => { d.sheet.scale.setScalar(0.42 + 0.58 * e); d.sheet.rotation.y = r0 * (1 - e); });
+        await k.fly(d.sheet, SHEET, 600, 1.0);
+        k.fly(d.stack, V(5, 0, STACK.z), 600, 0.3).then(() => { d.stack.visible = false; });
+        pop(k, d.bowl, 0.95, 400);
+        await pop(k, d.paddle, 1, 400);
+        this.ready = true;
+      },
+      // Rice goes on where the paddle moves, in proportion to how far it moves.
+      // A cell's depth of 1 everywhere is a nice even layer (amount 0.6).
+      deposit(d, p, dist) {
+        const near = d.cells.filter((c) => Math.hypot(c.x - p.x, c.z - p.z) < 0.3);
+        if (!near.length) return;
+        const add = Math.max(0.004, dist * 0.1);
+        this.total += add;
+        const each = add * d.cells.length / (0.6 * near.length);
+        for (const c of near) {
+          c.depth += each;
+          if (c.depth > 0.08 && !c.shown) { c.shown = true; d.grainAnims.push({ c, t0: performance.now() }); }
+          else d.dirty.add(c);
+          if (c.depth > 0.25) this.cover(d, c);
+        }
+        this.amt.set(this.total);
+        d.bowl.userData.rice.scale.y = Math.max(0.08, 0.42 * (1 - this.total * 0.5));
       },
       cover(d, c) {
         if (c.covered) return;
@@ -229,26 +407,29 @@ export const sushi = {
           g.fill();
         }
         d.mask.tex.needsUpdate = true;
-        d.grainAnims.push({ c, t0: performance.now() });
       },
-      paintAt(d, p, ui) {
-        for (const c of d.cells) if (!c.covered && Math.hypot(c.x - p.x, c.z - p.z) < 0.3) this.cover(d, c);
-        this.progress(d, ui);
-      },
-      progress(d, ui) {
-        const n = d.cells.filter((c) => c.covered).length / d.cells.length;
-        ui.progress(n / 0.9);
-        d.bowl.userData.rice.scale.y = 0.42 * (1 - n * 0.7);
-        if (n >= 0.9 && !this.finished) this.finish(d, ui);
-      },
+      // The paddle presses the rice out flat: the same amount, spread evenly over the sheet.
       async finish(d, ui) {
+        if (this.finished) return;
+        if (this.total < 0.05) { ui.hint('Spread some rice on the nori first'); return; }
         this.finished = true;
         this.last = null;
-        d.cells.filter((x) => !x.covered).forEach((c, i) => setTimeout(() => this.cover(d, c), i * 12));
-        await wait(300);
-        d.mask.g.fillStyle = '#fff';
-        d.mask.g.fillRect(0, 0, d.mask.c.width, d.mask.c.height);
-        d.mask.tex.needsUpdate = true;
+        const mean = d.cells.reduce((s, c) => s + c.depth, 0) / d.cells.length;
+        d.riceA = this.total;
+        if (mean > 0.3) {
+          d.cells.forEach((c, i) => setTimeout(() => {
+            c.depth = mean;
+            if (!c.shown) { c.shown = true; d.grainAnims.push({ c, t0: performance.now() }); } else d.dirty.add(c);
+            this.cover(d, c);
+          }, i * 6));
+          await wait(d.cells.length * 6 + 100);
+          d.mask.g.fillStyle = '#fff';
+          d.mask.g.fillRect(0, 0, d.mask.c.width, d.mask.c.height);
+          d.mask.tex.needsUpdate = true;
+        }
+        d.riceLift = Math.max(0, mean - 1) * 0.06;
+        if (this.amt.verdict() === 'little') ui.flaw('Thin on rice: the roll is a bit loose');
+        if (this.amt.verdict() === 'much') ui.flaw('Lots of rice: thick, heavy rolls');
         d.k.fly(d.paddle, V(BOWL.x + 0.2, 0.62, BOWL.z + 0.25), 400, 0.3);
         await wait(450);
         ui.next();
@@ -258,91 +439,98 @@ export const sushi = {
         d.paddle.rotation.set(-0.25, 0.3, 0);
       },
       down(d, e, ui) {
-        if (this.finished) return;
+        this.down0 = { x: e.clientX, y: e.clientY };
+        if (this.finished || !this.ready) return;
         const p = pt(d, e, 0.12);
+        this.onBowl = flat(p, BOWL) < 0.85;
+        if (this.onBowl) return;
         this.last = p;
         this.movePaddle(d, p);
-        this.paintAt(d, p, ui);
+        this.deposit(d, p, 0);
       },
-      move(d, e, ui) {
+      move(d, e) {
         if (!this.last || this.finished) return;
         const p = pt(d, e, 0.12);
         const from = this.last;
         const n = Math.ceil(flat(p, from) / 0.1);
-        for (let i = 1; i <= n && !this.finished; i++) this.paintAt(d, from.clone().lerp(p, i / n), ui);
-        if (this.finished) return;
+        for (let i = 1; i <= n; i++) this.deposit(d, from.clone().lerp(p, i / n), flat(p, from) / n);
         this.last = p;
         this.movePaddle(d, p);
       },
-      up() { this.last = null; },
+      up(d, e, ui) {
+        this.last = null;
+        if (this.onBowl && this.down0 && Math.hypot(e.clientX - this.down0.x, e.clientY - this.down0.y) < 20) this.finish(d, ui);
+        this.onBowl = false;
+      },
       async skip(d, ui) {
         if (this.finished) return;
+        while (!this.ready) await wait(50);
         this.last = null;
-        // The paddle sweeps back and forth across the sheet.
+        // The paddle sweeps back and forth across the sheet until there is a nice layer.
         const rows = 4;
-        for (let r = 0; r < rows && !this.finished; r++) {
+        for (let r = 0; r < rows && this.total < 0.6; r++) {
           const z = RICE.z0 + 0.2 + (r / (rows - 1)) * (RICE.z1 - RICE.z0 - 0.4);
           const x0 = r % 2 ? 1.05 : -1.05;
+          let prev = V(x0, 0.12, z);
           await d.k.tween(420, (e) => {
-            if (this.finished) return;
             const p = V(x0 * (1 - 2 * e), 0.12, z);
             this.movePaddle(d, p);
-            this.paintAt(d, p, ui);
+            this.deposit(d, p, flat(p, prev));
+            prev = p;
           }, ease.linear);
         }
-        if (!this.finished) this.finish(d, ui);
+        while (this.total < 0.58) this.deposit(d, V((Math.random() - 0.5) * 2, 0, RICE.z0 + Math.random() * (RICE.z1 - RICE.z0)), 0.3);
+        this.finish(d, ui);
       }
     },
     {
       title: 'Add the fillings',
-      hint: 'Tap the salmon, cucumber and avocado',
-      async start(d) {
+      hint: 'Pick fillings below, as many as you like. Swipe up to roll',
+      start(d, ui) {
         const { k } = d;
-        this.left = [...KINDS];
+        this.drag = null;
+        this.done = false;
+        this.amt = ui.amount({ label: 'Filling', ideal: FILL_OK });
         k.fly(d.bowl, V(-5, 0, BOWL.z), 600, 0.3).then(() => { d.bowl.visible = false; });
         k.fly(d.paddle, V(-5, 0.3, BOWL.z), 600, 0.3).then(() => { d.paddle.visible = false; });
-        d.plate = M.plate(0.82);
-        d.plate.position.copy(PLATE);
-        d.plate.scale.setScalar(0.001);
-        d.root.add(d.plate);
-        d.sources = {};
-        pop(k, d.plate, 1, 420);
-        await wait(150);
-        KINDS.forEach((kind, i) => {
-          const s = Z.fillingSource(kind);
-          s.position.set(PLATE.x - 0.5 + i * 0.5, 0.07, PLATE.z + (i === 1 ? 0.15 : -0.05));
-          s.rotation.y = kind === 'cucumber' ? 0.2 : -0.15;
-          s.scale.setScalar(0.001);
-          d.root.add(s);
-          d.sources[kind] = s;
-          pop(k, s, 1, 380);
-        });
+        ui.choices(FILLINGS, (id) => this.lay(d, id, ui));
       },
+      // Strips go in rows from the near edge; past four rows they pile on top of each other.
       async lay(d, kind, ui) {
+        if (this.done) return;
         const { k } = d;
-        this.left = this.left.filter((x) => x !== kind);
-        const src = d.sources[kind];
-        k.tween(250, (e) => src.scale.setScalar(Math.max(0.001, 1 - e)));
+        const n = d.fill.length;
+        d.fill.push(kind);
+        this.amt.set(d.fill.length * FILL_EACH);
         const s = Z.fillingStrip(kind, d.clip);
-        s.position.set(src.position.x, 0.3, src.position.z);
+        s.position.set((Math.random() - 0.5) * 0.4, 1.6, 2.3);
         s.scale.set(0.25, 1, 1);
         d.root.add(s);
         d.strips.push(s);
-        ui.progress(1 - this.left.length / 3);
         k.tween(480, (e) => s.scale.set(0.25 + 0.75 * e, 1, 1));
-        await k.fly(s, V(0, SHEET.y + 0.075, STRIP_Z[kind]), 480, 0.8);
-        src.visible = false;
-        if (!this.left.length && !d.filled) { d.filled = true; await wait(200); ui.next(); }
+        const row = n % 4, layer = Math.floor(n / 4);
+        await k.fly(s, V((Math.random() - 0.5) * 0.04, SHEET.y + 0.075 + (d.riceLift || 0) + layer * 0.1, Z_NEAR - 0.3 - row * 0.17 + layer * 0.06), 480, 0.8);
+        ui.hint(d.fill.length > 5 ? 'That is a lot of filling. Swipe up to roll' : 'Add more, or swipe up to roll');
       },
-      down(d, e, ui) {
-        if (!this.left || !this.left.length) return;
-        const p = pt(d, e, 0.1);
-        let best = null, bd = 1.0;
-        for (const kind of this.left) { const dist = flat(p, d.sources[kind].position); if (dist < bd) { bd = dist; best = kind; } }
-        this.lay(d, best || this.left[0], ui);
+      finish(d, ui) {
+        if (this.done) return;
+        this.done = true;
+        ui.choicesDone();
+        const v = this.amt.verdict();
+        if (!d.fill.length) ui.flaw('No filling: just rice and nori');
+        else if (v === 'little') ui.flaw('Not much filling: a bit plain');
+        ui.next();
       },
+      down(d, e) { this.drag = { y: e.clientY }; },
+      move(d, e, ui) { if (this.drag && this.drag.y - e.clientY > 60) { this.drag = null; this.finish(d, ui); } },
+      up() { this.drag = null; },
+      flick(d, v, ui) { if (v.vy < -400) this.finish(d, ui); },
       async skip(d, ui) {
-        for (const kind of [...(this.left || [])]) { this.lay(d, kind, ui); await wait(160); }
+        if (this.done) return;
+        const want = ['salmon', 'cucumber', 'avocado'];
+        if (!d.fill.length) for (const kind of want) { this.lay(d, kind, ui); await wait(200); }
+        await wait(500);
+        this.finish(d, ui);
       }
     },
     {
@@ -351,8 +539,14 @@ export const sushi = {
       start(d, ui) {
         const { k } = d;
         this.p = 0; this.target = 0; this.drag = null; this.finished = false; this.phase = 'roll'; this.skipping = false; this.pulsing = false; this.f = 1;
-        k.fly(d.plate, V(0, 0, -5), 600, 0.2).then(() => { d.plate.visible = false; });
-        d.log = Z.roll();
+        // How full it is decides how it goes: a fat roll, one that splits a little, bursts when
+        // sliced, or simply won't close.
+        d.F = (d.riceA || 0.6) + d.fill.length * FILL_EACH;
+        d.fat = Math.min(1.15, Math.max(0.82, 0.8 + 0.2 * d.F));
+        d.split = d.F > FULL.split && d.F <= FULL.burst;
+        d.burst = d.F > FULL.burst && d.F <= FULL.open;
+        this.tooFull = d.F > FULL.open;
+        d.log = Z.roll({ kinds: d.fill, mushy: d.mushy, hard: d.hard, scorched: d.scorched });
         d.log.visible = false;
         d.root.add(d.log);
         d.pieces = d.log.userData.pieces;
@@ -360,15 +554,34 @@ export const sushi = {
           if (this.finished) return;
           if (this.p < this.target) {
             this.p = Math.min(this.target, this.p + Math.max(0.004, (this.target - this.p) * Math.min(1, dt * 7)));
+            if (this.tooFull && this.p >= 0.8) return this.wontClose(d, ui);
             this.apply(d, this.p);
             ui.progress(this.p);
             if (this.p >= 1) this.finish(d, ui);
           }
         });
       },
+      // Too much inside: the edges can't meet, it springs back and rice squeezes out.
+      async wontClose(d, ui) {
+        this.finished = true;
+        d.k.tickers.delete(this.tick);
+        const { k } = d;
+        const spill = [];
+        for (let i = 0; i < 22; i++) {
+          const c = Z.crumb(i % 3 || !d.fill.length ? 'rice' : d.fill[i % d.fill.length]);
+          c.position.set((Math.random() - 0.5) * 2, 0.4, this.wrap.zc);
+          d.root.add(c);
+          spill.push(c);
+          k.fly(c, V(c.position.x + (Math.random() - 0.5) * 0.6, 0.12, this.wrap.zc + 0.3 + Math.random() * 0.6), 420 + Math.random() * 200, 0.4);
+        }
+        await k.tween(500, (e) => this.apply(d, 0.8 - 0.25 * Math.sin(Math.PI * e * 0.5)));
+        for (let i = 0; i < 4; i++) k.puff(V(0, 0.5, this.wrap.zc), 1.2, 0.5);
+        ui.ruin({ title: "The roll won't close", hint: 'Too much rice and filling to wrap. Throw it in the bin and start again', objects: [d.log, d.sheet, ...d.strips, ...spill] });
+      },
       apply(d, p) {
         const contact = Z_NEAR - p * Z.NORI_D;
-        const R = 0.13 + (Z.R_LOG - 0.13) * Math.sqrt(p);
+        const RL = Z.R_LOG * (d.fat || 1);
+        const R = 0.13 + (RL - 0.13) * Math.sqrt(p);
         const zc = contact + R * 0.55, yc = 0.1 + R;
         d.clip.constant = contact * SC + ROOT_Z;
         d.log.visible = p > 0.01;
@@ -393,7 +606,8 @@ export const sushi = {
       // f < 1 squashes the wrapped mat and the roll inside it.
       press(d, f) {
         const { zc, yc, R } = this.wrap;
-        d.log.scale.set(1, f, 1 / Math.sqrt(f));
+        const fat = d.fat || 1;
+        d.log.scale.set(1, f * fat, fat / Math.sqrt(f));
         layMat(d, zc, yc - (1 - f) * R * 0.5, (R + 0.055) * f + 0.0, true);
       },
       add(d, amount, ui) {
@@ -477,6 +691,8 @@ export const sushi = {
         this.chain = Promise.resolve();
         this.cuts = 0;
         this.done = false;
+        this.burst = false;
+        this.ready = false;
         k.fly(d.mat, V(5, 0, MAT_Z), 650, 0.3).then(() => { d.mat.visible = false; });
         d.board = Z.board();
         d.board.position.copy(BOARD);
@@ -485,11 +701,11 @@ export const sushi = {
         await pop(k, d.board, 1, 480);
         const r0 = d.log.rotation.x % (Math.PI * 2);
         k.tween(600, (e) => { d.log.rotation.x = r0 * (1 - e); });
-        await k.fly(d.log, V(0, BOARD_TOP + Z.R_LOG, BOARD.z), 600, 0.6);
+        await k.fly(d.log, V(0, BOARD_TOP + Z.R_LOG * d.fat, BOARD.z), 600, 0.6);
         d.marks = [];
         for (let j = 0; j < Z.PIECES - 1; j++) {
           const m = Z.cutMark();
-          m.position.set((j - (Z.PIECES - 2) / 2) * Z.H_PIECE, BOARD_TOP + 0.006, BOARD.z + Z.R_LOG + 0.2);
+          m.position.set((j - (Z.PIECES - 2) / 2) * Z.H_PIECE, BOARD_TOP + 0.006, BOARD.z + Z.R_LOG * d.fat + 0.2);
           m.userData.j = j;
           m.scale.setScalar(0.001);
           d.root.add(m);
@@ -517,8 +733,9 @@ export const sushi = {
         });
       },
       queue(d, x, ui) {
+        if (!this.ready || !d.marks) return;
         const left = d.marks.filter((m) => !m.userData.cut);
-        if (!left.length || !this.ready) return;
+        if (!left.length) return;
         let m = left[0];
         for (const c of left) if (Math.abs(c.position.x - x) < Math.abs(m.position.x - x)) m = c;
         m.userData.cut = true;
@@ -526,9 +743,11 @@ export const sushi = {
       },
       async cut(d, m, ui) {
         const { k } = d;
+        if (this.burst) return;
         const x = m.position.x;
         await k.fly(d.knife, V(x, 0.95, BOARD.z), 200, 0.15);
         await k.tween(150, (e) => { d.knife.position.y = 0.95 - (0.95 - (BOARD_TOP + 0.155)) * e; }, easeIn);
+        if (d.burst) return this.burstOpen(d, x, ui);
         k.tween(200, (e) => m.scale.set(Math.max(0.001, 1 - e), 1, Math.max(0.001, 1 - e)));
         this.spread(d);
         this.cuts++;
@@ -536,6 +755,32 @@ export const sushi = {
         await k.tween(170, (e) => { d.knife.position.y = BOARD_TOP + 0.155 + (0.95 - BOARD_TOP - 0.155) * e; }, ease.out);
         m.visible = false;
         if (this.cuts === Z.PIECES - 1 && !this.done) { this.done = true; await this.standUp(d, ui); }
+      },
+      // Packed too full: the first cut splits the nori and everything squeezes out.
+      async burstOpen(d, x, ui) {
+        this.burst = true;
+        this.ready = false;
+        const { k } = d;
+        const spill = [];
+        for (let i = 0; i < 30; i++) {
+          const c = Z.crumb(i % 3 || !d.fill.length ? 'rice' : d.fill[i % d.fill.length]);
+          c.position.set(x, BOARD_TOP + Z.R_LOG, BOARD.z);
+          d.root.add(c);
+          spill.push(c);
+          const a = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 0.8;
+          k.fly(c, V(x + Math.cos(a) * r, BOARD_TOP + 0.04, BOARD.z + Math.sin(a) * r * 0.7), 380 + Math.random() * 250, 0.5);
+        }
+        for (let i = 0; i < 5; i++) k.puff(V(x, 0.5, BOARD.z), 0.8, 0.5);
+        // The two halves sag apart.
+        d.pieces.forEach((p) => {
+          const s = Math.sign(p.position.x - x) || 1;
+          const x0 = p.position.x;
+          k.tween(450, (e) => { p.position.x = x0 + s * 0.25 * e; p.rotation.x = s * 0.25 * e; p.scale.set(1.12, 1, 1.12); }, ease.out);
+        });
+        k.fly(d.knife, V(4.5, 0.6, BOARD.z), 500, 0.3);
+        d.marks.forEach((m) => { m.visible = false; });
+        await wait(500);
+        ui.ruin({ title: 'The roll burst open', hint: 'Too much rice and filling for the nori. Throw it in the bin and start again', objects: [d.log, ...spill] });
       },
       async standUp(d, ui) {
         const { k } = d;
@@ -550,6 +795,16 @@ export const sushi = {
           await k.fly(p, V(SLOTS[i].x, BOARD_TOP + Z.H_PIECE / 2, SLOTS[i].z), 520, 0.7);
         });
         await Promise.all(flights);
+        // Very full or mushy rolls don't hold their shape: the rice bulges out at the cut.
+        if (d.split || d.mushy) {
+          if (d.split) ui.flaw('Very full: the pieces split a little');
+          d.pieces.forEach((p, i) => {
+            const s0 = p.scale.clone();
+            k.tween(300, (e) => p.scale.set(s0.x * (1 + 0.08 * e), s0.y * (1 - (d.mushy ? 0.08 : 0.02) * e), s0.z * (1 + 0.08 * e)));
+            if (d.split && i % 2 === 0) k.tween(300, (e) => { p.rotation.z = 0.12 * e; });
+          });
+          await wait(320);
+        }
         ui.next();
       },
       down(d, e, ui) {
@@ -645,13 +900,16 @@ export const sushi = {
     },
     {
       title: 'Soy sauce',
-      hint: 'Press and hold to pour the soy sauce',
-      hintTilt: 'Tilt the phone to pour the soy sauce',
-      async start(d) {
+      hint: 'Press and hold to pour soy. Tap when you have enough',
+      hintTilt: 'Tilt the phone to pour soy. Tap when you have enough',
+      async start(d, ui) {
         this.tilted = 0;
         this.pour = 0;
         this.held = false;
         this.finished = false;
+        this.downAt = 0;
+        this.tick = null;
+        this.amt = ui.amount({ label: 'Soy', ideal: SOY_OK });
         addSides(d, false);
         d.leaf.scale.setScalar(0.001);
         d.wasabi.visible = false;
@@ -668,26 +926,42 @@ export const sushi = {
         d.k.tickers.add(this.tick = (dt) => this.pourTick(d, dt));
       },
       pourTick(d, dt) {
+        this.d = d;
         const b = d.bottle;
-        const target = this.held ? 1 : this.tilted;
+        const target = this.held && performance.now() - this.downAt > 150 ? 1 : this.tilted;
         b.userData.tilt = (b.userData.tilt || 0) + (target - (b.userData.tilt || 0)) * Math.min(1, dt * 8);
         const t = b.userData.tilt;
         b.position.set(DISH.x + 0.75 - 0.45 * t, 0.75 * t, DISH.z - 0.4 + 0.2 * t);
         b.rotation.z = 1.95 * t;
-        if ((this.held || this.tilted > 0.8) && t > 0.8 && this.pour < 1) {
-          this.pour = Math.min(1, this.pour + dt / 1.5);
-          this.ui.progress(this.pour);
-          const s = d.dish.userData.sauce;
-          s.visible = true;
-          s.scale.set(0.55 + 0.45 * this.pour, 1, 0.55 + 0.45 * this.pour);
-          s.position.y = 0.06 + 0.07 * this.pour;
-          if (this.pour >= 1) this.finish(d);
+        if (!this.finished && (this.held || this.tilted > 0.8) && t > 0.8) {
+          this.pour += dt / 2.4;
+          this.amt.set(this.pour);
+          this.level(d, this.pour);
+        }
+      },
+      // The dish fills up; past full it runs over onto the table.
+      level(d, v) {
+        const s = d.dish.userData.sauce;
+        const f = Math.min(1, v / 0.75);
+        s.visible = v > 0;
+        s.scale.set(0.55 + 0.45 * f, 1, 0.55 + 0.45 * f);
+        s.position.y = 0.06 + 0.07 * f;
+        if (v > 0.8) {
+          if (!d.spill) {
+            d.spill = Z.puddle();
+            d.spill.position.set(DISH.x, 0.006, DISH.z);
+            d.root.add(d.spill);
+          }
+          d.spill.scale.setScalar(Math.min(1.0, 0.5 + (v - 0.8) * 1.2));
         }
       },
       async finish(d) {
         if (this.finished) return;
+        if (this.pour < 0.03) { this.ui.hint('Pour a little soy first'); return; }
         this.finished = true;
         this.held = false;
+        if (this.amt.verdict() === 'much') this.ui.flaw('Too much soy: a bit salty');
+        this.amt.done();
         const { k } = d;
         await wait(300);
         k.tickers.delete(this.tick);
@@ -707,10 +981,18 @@ export const sushi = {
       },
       // Tip the phone either way, like tipping the bottle.
       tilt(d, t) { if (!this.finished) this.tilted = Math.min(1, Math.max(Math.abs(t.x), Math.abs(t.y)) * 1.8); },
-      down() { this.held = true; },
-      up() { this.held = false; },
-      async skip() { this.held = true; },
-      end() { this.held = false; this.tilted = 0; }
+      down() { this.held = true; this.downAt = performance.now(); this.pressFrom = this.pour; },
+      up() { this.held = false; if (tap(this, this.pour)) this.finish(this.d); },
+      async skip(d) {
+        if (this.finished) return;
+        while (!this.tick) await wait(50);
+        this.held = true;
+        this.downAt = 0;
+        while (this.pour < 0.55) await wait(30);
+        this.held = false;
+        this.finish(d);
+      },
+      end(d) { this.held = false; this.tilted = 0; this.tick && d.k.tickers.delete(this.tick); this.tick = null; }
     }
   ],
 

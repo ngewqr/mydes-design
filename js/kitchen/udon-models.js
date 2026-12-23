@@ -642,3 +642,19 @@ export function strainer() {
   g.add(basket, rim, handle);
   return shade(g);
 }
+
+// ---------- Spills ----------
+// A flat pool of broth or water spilt on the table.
+export function puddle(color, opacity = 0.85) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat(color, { roughness: 0.08, transparent: true, opacity }));
+  m.rotation.x = -Math.PI / 2;
+  m.receiveShadow = true;
+  return m;
+}
+
+// A hairline crack across dry dough, laid on a strip.
+export function crack(len = 0.3) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.008, len), mat(0xA88C60, { roughness: 0.95 }));
+  m.rotation.y = (Math.random() - 0.5) * 1.2;
+  return m;
+}

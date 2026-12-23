@@ -139,8 +139,8 @@ export function ramenBowl(r = 1.3) {
   const innerR = (y) => innerX(Math.max(0.15, Math.min(1, y / BOWL_H)));
   // Broth: a disc with drops of oil on it, sized to the bowl at its level.
   const oil = canvasTexture(256, 256, (c, w, h) => {
-    // Creamy tonkotsu: milky pork broth with a few golden drops of fat.
-    c.fillStyle = '#E3C189'; c.fillRect(0, 0, w, h);
+    // A pale base with golden drops of fat: the material colour tints it to the broth the cook made.
+    c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, w, h);
     const grad = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
     grad.addColorStop(0, 'rgba(255,250,236,0.35)'); grad.addColorStop(1, 'rgba(170,120,60,0.22)');
     c.fillStyle = grad; c.fillRect(0, 0, w, h);
@@ -150,7 +150,7 @@ export function ramenBowl(r = 1.3) {
       c.beginPath(); c.arc(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, rr, 0, Math.PI * 2); c.fill();
     }
   });
-  const broth = new THREE.Mesh(new THREE.CircleGeometry(1, 64), mat(0xffffff, { map: oil, roughness: 0.18 }));
+  const broth = new THREE.Mesh(new THREE.CircleGeometry(1, 64), mat(R.broth, { map: oil, roughness: 0.18 }));
   broth.rotation.x = -Math.PI / 2;
   broth.visible = false;
   g.add(broth);
@@ -365,5 +365,44 @@ export function cloth(r = 1.3) {
   knot.position.y = 1.46;
   g.add(drape, knot);
   g.userData = { drape, knot };
+  return shade(g);
+}
+
+// ---------- Seasoning and spills ----------
+// A little dish of tare for the chip row.
+export function tareDish(color) {
+  const g = smallDish(0.34);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 10), mat(color, { roughness: 0.25 }));
+  m.scale.set(1, 0.22, 1);
+  m.position.y = 0.11;
+  g.add(m);
+  return shade(g);
+}
+
+// A spoonful of tare, sitting in a renge.
+export function dollop(color) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 10), mat(color, { roughness: 0.22 }));
+  m.scale.set(1, 0.4, 1.2);
+  return m;
+}
+
+// A flat pool: tare in the bottom of the bowl, or broth spilt on the table.
+export function pool(color, opacity = 1) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat(color, { roughness: 0.12, transparent: opacity < 1, opacity }));
+  m.rotation.x = -Math.PI / 2;
+  m.receiveShadow = true;
+  return m;
+}
+
+// Menma: a few strips of seasoned bamboo shoot.
+export function menma() {
+  const g = new THREE.Group();
+  const m = mat(0xC9A25A, { roughness: 0.5 });
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.045, 0.075), m);
+    b.position.set((i - 1.5) * 0.02, 0.025 + (i % 2) * 0.03, (i - 1.5) * 0.08);
+    b.rotation.y = (i - 1.5) * 0.18;
+    g.add(b);
+  }
   return shade(g);
 }

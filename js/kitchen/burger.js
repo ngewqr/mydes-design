@@ -1,13 +1,18 @@
-// Burgers: press the patties, grill and flip them, melt the cheese, toast the buns, stack it all up
-// in order and push a pick through the top. Each burger is eaten in three bites.
+// Burgers: scoop and press the patties, grill and flip them, melt the cheese, toast the buns, stack
+// it all up and push a pick through the top. Each burger is eaten in three bites.
+// The cook decides how much mince, cheese, salt and filling go in, and how long things stay on the
+// heat: thin patties burn fast, big ones stay pink, buns burn, and a stack piled too high topples.
 import * as THREE from 'three';
 import { ease } from './scene.js';
 import * as M from './models.js';
 import * as BM from './burger-models.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+// False once the dish has been thrown away and started again.
+const alive = (d) => !!d.board.parent;
 const pop = (k, obj, s = 1, ms = 380) => k.tween(ms, (e) => obj.scale.setScalar(Math.max(0.001, s * e)), ease.back);
 const easeIn = (t) => t * t * t;
 
@@ -26,9 +31,8 @@ const FRIES = V(-1.3, 0, -0.55);
 const BOTTLE_REST = V(1.9, 0, -1.05);
 const PICK_LOW = 0.34;
 // Where each layer sits above the stack so far, and how much height it adds.
-const LAYER = { lettuce: [0.055, 0.07], tomato: [0.04, 0.08], patty: [0.1, 0.22], sauce: [0.02, 0.04], top: [0, 0.44] };
-const ORDER = ['lettuce', 'tomato', 'patty', 'sauce', 'top'];
-const LABEL = { lettuce: 'lettuce', tomato: 'tomato', patty: 'patties', sauce: 'sauce', top: 'top buns' };
+const LAYER = { lettuce: [0.055, 0.07], tomato: [0.04, 0.08], patty: [0.1, 0.22], sauce: [0.02, 0.04], onion: [0.01, 0.04], pickles: [0.005, 0.035], top: [0, 0.44] };
+const MINCE_OK = 0.6;                   // mince for a proper patty; the meter runs to 1.25
 
 // Bite marks: three overlapping circles each, cut in from the side facing you.
 const biteSet = (ang, dist, r) => [-0.48, 0, 0.48].map((o) => ({ x: Math.cos(ang + o) * dist, z: Math.sin(ang + o) * dist, r }));
@@ -144,7 +148,7 @@ export const burger = {
   steps: [
     {
       title: 'Shape the patties',
-      hint: 'Pinch, or press and hold, to flatten',
+      hint: 'Pick a mince, tap again for more. Then press and hold, or pinch, to flatten',
       start(d, ui) {
         this.held = false;
         this.pinchT = 0;
@@ -152,22 +156,48 @@ export const burger = {
         this.cur = 0;
         this.moving = false;
         this.finished = false;
+        this.bump = 0;
+        this.warned = false;
+        d.mince = 0;
+        d.size = 1;
+        for (const b of d.balls) b.scale.setScalar(0.001);
+        this.amt = ui.amount({ label: 'Mince', ideal: [0.45, 0.8] });
+        ui.choices(Object.entries(BM.MINCE).map(([id, m]) => ({
+          id: `bg-${id}`, name: m.name, swatch: hex(m.raw),
+          make: () => { const p = BM.patty(); BM.setMince(p, id); return p; }
+        })), (id) => this.scoop(d, id.slice(3), ui));
         d.k.tickers.add(this.tick = (dt) => this.update(d, ui, dt));
       },
+      size(d) { return Math.max(0.5, Math.cbrt(d.mince / MINCE_OK)); },
+      // Every tap drops another scoop of mince on both patties.
+      scoop(d, kind, ui) {
+        if (this.finished) return;
+        d.kind = kind;
+        d.mince += 0.15;
+        this.bump = 1;
+        this.amt.set(d.mince);
+        for (const b of d.balls) { BM.setMince(b, kind); d.k.puff(V(b.position.x, TOP + 0.4, b.position.z), 0.4, 0.35); }
+        if (this.amt.verdict() === 'much' && !this.warned) { this.warned = true; ui.hint('That is a big patty…'); }
+        else if (d.mince < 0.2) ui.hint('Tap again for more, then press and hold to flatten');
+      },
       update(d, ui, dt) {
+        const s = this.size(d);
+        this.bump = Math.max(0, this.bump - dt * 4);
+        if (d.mince > 0) for (const x of d.balls) x.scale.setScalar(s * (1 + 0.12 * Math.sin(Math.PI * this.bump)));
         const b = d.balls[this.cur];
         if (!b || this.moving) return;
         // A pinch buys a moment of pressing, so closing two fingers squashes the mince.
         if (this.pinchT > 0) this.pinchT = Math.max(0, this.pinchT - dt);
         const pressing = this.held || this.auto || this.pinchT > 0;
+        if (pressing && d.mince <= 0) { ui.hint('Pick a mince first'); return; }
         const p = d.press;
-        let h = BM.pattyHalf(b.userData.flat);
+        let h = BM.pattyHalf(b.userData.flat) * s;
         const top = TOP + 2 * h;
         if (pressing && p.position.y - top < 0.05 && b.userData.flat < 1) {
           BM.setFlat(b, Math.min(1, b.userData.flat + dt / 0.9));
-          h = BM.pattyHalf(b.userData.flat);
+          h = BM.pattyHalf(b.userData.flat) * s;
         }
-        b.position.y = TOP + h;
+        for (const x of d.balls) x.position.y = TOP + BM.pattyHalf(x.userData.flat) * s;
         const target = TOP + 2 * h + (pressing ? 0 : 0.35);
         p.position.y += (target - p.position.y) * Math.min(1, dt * (pressing ? 9 : 6));
         p.position.y = Math.max(p.position.y, TOP + 2 * h);
@@ -176,13 +206,12 @@ export const burger = {
       },
       async nextBall(d, ui) {
         this.moving = true;
-        const b = d.balls[this.cur];
-        d.k.tween(300, (e) => b.scale.set(1 + 0.08 * Math.sin(Math.PI * e), 1, 1 + 0.08 * Math.sin(Math.PI * e)));
         this.cur++;
         if (this.cur >= d.balls.length) {
           if (this.finished) return;
           this.finished = true;
           d.k.tickers.delete(this.tick);
+          this.done(d, ui);
           await d.k.fly(d.press, V(3.6, 0.3, 2.3), 520, 0.6);
           d.press.visible = false;
           ui.next();
@@ -192,97 +221,85 @@ export const burger = {
         await d.k.fly(d.press, V(n.position.x, TOP + 1.05, n.position.z), 420, 0.4);
         this.moving = false;
       },
+      // How big they came out decides how they grill.
+      done(d, ui) {
+        d.size = this.size(d);
+        for (const x of d.balls) x.scale.setScalar(d.size);
+        const how = this.amt.verdict();
+        d.thin = how === 'little';
+        d.big = how === 'much';
+        if (d.mince > 1.05) { d.huge = true; ui.flaw('Patties too big for the bun'); }
+        ui.choicesDone();
+        this.amt.done();
+      },
       down() { this.held = true; },
       up() { this.held = false; },
       pinch(d, r) { if (r < 1) this.pinchT = Math.min(1.2, this.pinchT + (1 - r) * 2.6); },
       twoDown() { this.held = false; },
-      skip() { this.auto = true; },
+      skip(d, ui) {
+        if (this.finished) return;
+        if (this.amt.verdict() !== 'right') {
+          d.mince = MINCE_OK - 0.15;
+          this.scoop(d, d.kind || 'beef', ui);
+        }
+        this.auto = true;
+      },
       end(d) { this.held = false; d.k.tickers.delete(this.tick); }
     },
     {
       title: 'Grill them',
-      hint: 'Let them sizzle',
+      hint: 'They cook as you watch. Flip them when they are brown underneath',
       async start(d, ui) {
         this.phase = 'moving';
         this.side = 0;
-        this.cook = 0;
-        this.season = 0;
-        this.held = false;
-        this.auto = false;
+        this.salt = 0;
         this.sw = null;
+        this.h = null;
+        d.cheeses = [];
         d.patties = d.balls;
-        await Promise.all(d.patties.map((p, i) => d.k.fly(p, V(PAN.x + (i ? 0.56 : -0.56), PAN_Y + 0.1, PAN.z + (i ? 0.08 : -0.08)), 600, 0.9)));
+        await Promise.all(d.patties.map((p, i) => d.k.fly(p, V(PAN.x + (i ? 0.56 : -0.56), PAN_Y + 0.1 * d.size, PAN.z + (i ? 0.08 : -0.08)), 600, 0.9)));
+        if (!alive(d)) return;
         for (let i = 0; i < 8; i++) d.k.puff(V(PAN.x, 0.3, PAN.z), 1.4, 0.5);
         this.phase = 'cook';
         d.k.tickers.add(this.tick = (dt, now) => this.update(d, ui, dt, now));
+        this.grill(d, ui);
       },
-      progress(ui) { ui.progress(this.side ? 0.5 + this.cook * 0.25 + this.season * 0.25 : this.cook * 0.5); },
+      // Thin patties cook fast and burn fast; big ones take longer.
+      grill(d, ui) {
+        const s = d.size;
+        const T = { cookS: clamp(5 * s * s, 3, 8), goodS: d.thin ? 2.2 : 3.5, overS: d.thin ? 1.6 : 2.5 };
+        const side = this.side;
+        const h = this.h = ui.heat({ food: 'patties', plural: true, kind: 'burn', ruin: 'burnt', ...T, objects: d.patties, action: side ? 'Take them off' : 'Flip them' });
+        h.done.then((how) => (side ? this.off(d, ui, how, h) : this.flip(d, ui, how)));
+      },
       update(d, ui, dt, now) {
-        if (this.phase === 'flipping' || this.phase === 'done') return;
-        d.patties.forEach((p, i) => { p.position.y = PAN_Y + 0.1 + Math.abs(Math.sin(now / 45 + i * 2)) * 0.008; });
+        if (this.phase !== 'cook') return;
+        d.patties.forEach((p, i) => { p.position.y = PAN_Y + 0.1 * d.size + Math.abs(Math.sin(now / 45 + i * 2)) * 0.008; });
         if (Math.random() < dt * 9) {
           const p = d.patties[Math.random() < 0.5 ? 0 : 1];
           d.k.puff(V(p.position.x, 0.28, p.position.z), 0.8, 0.42);
         }
-        if (this.phase === 'ready') {
-          if (this.auto) this.flip(d, ui);
-          return;
+        const h = this.h;
+        if (h && h.level < 1 && h.state !== 'off') for (const p of d.patties) BM.setCook(p, h.level, this.side);
+        // Cheese on the pan melts over the patty in a couple of seconds.
+        for (const c of d.cheeses) {
+          if (c.userData.t >= 1.6) continue;
+          c.userData.t += dt;
+          BM.melt(c, Math.min(1, c.userData.t / 1.6));
         }
-        this.cook = Math.min(1, this.cook + dt * (this.auto ? 3 : 1) / 2.1);
-        for (const p of d.patties) BM.setCook(p, this.cook, this.side);
-        if (this.side === 1 && this.phase === 'season') {
-          if (this.held || this.auto) this.seasonBy(d, ui, dt / 1.4, now);
-          else d.shakers.forEach((s, i) => { s.rotation.z += (0 - s.rotation.z) * Math.min(1, dt * 8); });
-        }
-        this.progress(ui);
-        if (this.cook < 1) return;
-        if (this.side === 0) {
-          this.phase = 'ready';
-          ui.hint('Flick up to flip them');
-          if (this.auto) this.flip(d, ui);
-        } else if (this.season >= 1) this.done(d, ui);
+        if (d.shakers) d.shakers.forEach((s) => { s.rotation.z += (0 - s.rotation.z) * Math.min(1, dt * 6); });
       },
-      // Salt and pepper rain onto the patties, a pinch per shake.
-      seasonBy(d, ui, amount, now = performance.now()) {
-        if (this.phase !== 'season' || this.season >= 1) return;
-        this.season = Math.min(1, this.season + amount);
-        d.shakers.forEach((s, i) => { s.rotation.z = Math.PI * 0.82 + Math.sin(now / 50 + i) * 0.25; });
-        const n = Math.ceil(amount * 40);
-        for (let j = 0; j < n; j++) {
-          const p = d.patties[Math.random() < 0.5 ? 0 : 1];
-          const dark = Math.random() < 0.55;
-          const sp = BM.speck(dark);
-          const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.4;
-          sp.position.set(Math.cos(a) * r, 0.75, Math.sin(a) * r);
-          p.add(sp);
-          d.k.tween(300 + Math.random() * 200, (e) => { sp.position.y = 0.75 - 0.645 * e; }, ease.linear);
-        }
-        this.progress(ui);
-        if (this.season >= 1) {
-          if (this.cook >= 1) this.done(d, ui);
-          else ui.hint('Nearly done');
-        }
-      },
-      async done(d, ui) {
-        if (this.phase === 'done') return;
-        this.phase = 'done';
-        d.k.tickers.delete(this.tick);
-        d.patties.forEach((p) => { p.position.y = PAN_Y + 0.1; });
-        await Promise.all(d.shakers.map((s, i) => { d.k.tween(300, (e) => { s.rotation.z *= 1 - e; }); return d.k.fly(s, V(3.8, 0.3, -1.5 + i * 0.6), 500, 0.6); }));
-        d.shakers.forEach((s) => { s.visible = false; });
-        ui.next();
-      },
-      async flip(d, ui) {
-        if (this.phase !== 'ready') return;
+      async flip(d, ui, how) {
         this.phase = 'flipping';
+        d.over1 = how === 'over';
         for (let i = 0; i < 10; i++) d.k.puff(V(PAN.x, 0.35, PAN.z), 1.5, 0.6);
         await Promise.all(d.patties.map((p) => d.k.tween(560, (e) => {
           p.rotation.x = Math.PI * e;
-          p.position.y = PAN_Y + 0.1 + Math.sin(Math.PI * e) * 0.75;
+          p.position.y = PAN_Y + 0.1 * d.size + Math.sin(Math.PI * e) * 0.75;
         }, ease.inOut)));
         for (const p of d.patties) { p.rotation.x = 0; BM.setCook(p, 0, 1); }
         this.side = 1;
-        this.cook = 0;
+        this.phase = 'cook';
         // The shakers come in, held over the pan.
         d.shakers = [BM.shaker(0xFBF8F2), BM.shaker(0x3B2A22)];
         d.shakers.forEach((s, i) => {
@@ -291,115 +308,90 @@ export const burger = {
           d.k.stage.add(s);
           pop(d.k, s);
         });
-        this.phase = 'season';
-        ui.hint(ui.tilting ? 'Shake the phone to season' : 'Press and hold to season');
+        this.grill(d, ui);
+        this.amt = ui.amount({ label: 'Salt and pepper', ideal: [0.3, 0.7] });
+        ui.choices([
+          { id: 'bg-cheese', name: 'Cheese slice', swatch: hex(BM.B.cheese), make: () => BM.cheese() },
+          { id: 'bg-salt', name: 'Salt and pepper', swatch: '#D9D4CC', make: () => BM.shaker(0xFBF8F2) }
+        ], (id) => (id === 'bg-cheese' ? this.cheese(d) : this.season(d, 0.15)));
+        ui.hint(ui.tilting ? 'Add cheese, and shake the phone to season' : 'Add cheese and seasoning while they cook');
       },
-      flick(d, v, ui) { if (this.phase === 'ready') this.flip(d, ui); },
-      shake(d, strength, ui) { this.seasonBy(d, ui, 0.12 + 0.08 * strength); },
-      down(d, e) {
-        this.sw = { x: e.clientX, y: e.clientY };
-        if (this.phase === 'season') this.held = true;
+      // A slice on each patty; more taps stack more slices.
+      cheese(d) {
+        if (this.phase !== 'cook' || this.side !== 1) return;
+        const n = d.cheeses.length / 2;
+        for (const p of d.patties) {
+          const c = BM.cheese();
+          c.position.set((Math.random() - 0.5) * 0.04 * n, 0.112 + n * 0.028, (Math.random() - 0.5) * 0.04 * n);
+          c.rotation.y = Math.random() * 1.5;
+          c.userData.t = 0;
+          p.add(c);
+          d.cheeses.push(c);
+          const y = c.position.y;
+          d.k.tween(260, (e) => { c.position.y = y + (1 - e) * 0.8; }, easeIn);
+        }
       },
-      move(d, e, ui) {
+      // Salt and pepper rain onto the patties, a pinch per tap or shake.
+      season(d, amount) {
+        if (this.phase !== 'cook' || this.side !== 1) return;
+        this.salt += amount;
+        this.amt.set(this.salt);
+        d.shakers.forEach((s, i) => { s.rotation.z = Math.PI * 0.8 + i * 0.1; });
+        const n = Math.ceil(amount * 40);
+        for (let j = 0; j < n; j++) {
+          const p = d.patties[j % 2];
+          const sp = BM.speck(Math.random() < 0.55);
+          const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.4;
+          sp.position.set(Math.cos(a) * r, 0.75, Math.sin(a) * r);
+          p.add(sp);
+          d.k.tween(300 + Math.random() * 200, (e) => { sp.position.y = 0.75 - 0.645 * e; }, ease.linear);
+        }
+      },
+      async off(d, ui, how, h) {
+        this.phase = 'done';
+        ui.choicesDone();
+        const salt = this.amt.verdict();
+        this.amt.done();
+        if (salt === 'much') ui.flaw('Too salty');
+        const per = d.cheeses.length / 2;
+        if (per >= 3) {
+          ui.flaw('So much cheese it slid off');
+          for (const c of d.cheeses.slice(4)) c.position.x += 0.12;
+        }
+        if (d.cheeses.some((c) => c.userData.t < 0.8)) ui.flaw('The cheese did not melt');
+        if (d.big && how === 'perfect' && h.level - 1 < h.goodEnd * 0.5) ui.flaw('Big patties: still pink in the middle');
+        if (how === 'over' || d.over1) ui.flaw('Patties a bit charred');
+        d.patties.forEach((p) => { p.position.y = PAN_Y + 0.1 * d.size; });
+        await Promise.all(d.shakers.map((s, i) => d.k.fly(s, V(3.8, 0.3, -1.5 + i * 0.6), 500, 0.6)));
+        d.shakers.forEach((s) => { s.visible = false; });
+        ui.next();
+      },
+      flick(d, v) { if (this.phase === 'cook' && this.h) this.h.takeOff(); },
+      shake(d, strength) { this.season(d, 0.08 + 0.06 * strength); },
+      down(d, e) { this.sw = { x: e.clientX, y: e.clientY }; },
+      move(d, e) {
         if (!this.sw) return;
         if (Math.hypot(e.clientX - this.sw.x, e.clientY - this.sw.y) < 36) return;
         this.sw = null;
-        // A slower swipe flips too.
-        if (this.phase === 'ready') this.flip(d, ui);
-        else if (this.phase === 'cook' && this.side === 0) ui.hint('Let them brown first');
+        // A slower swipe flips (or takes them off) too.
+        if (this.phase === 'cook' && this.h) this.h.takeOff();
       },
-      up() { this.sw = null; this.held = false; },
-      skip(d, ui) {
-        this.auto = true;
-        if (this.phase === 'ready') this.flip(d, ui);
-      },
-      end(d) { this.held = false; d.k.tickers.delete(this.tick); }
-    },
-    {
-      title: 'Add the cheese',
-      hint: 'Drag a slice onto each patty',
-      async start(d) {
-        d.slices = SPOTS.map((s, i) => {
-          const c = BM.cheese();
-          c.position.set(s.x, TOP + 0.013, s.z);
-          c.rotation.y = (i ? -0.25 : 0.2);
-          c.userData.home = c.position.clone();
-          c.scale.setScalar(0.001);
-          d.k.stage.add(c);
-          return c;
-        });
-        this.placed = 0;
-        this.drag = null;
-        for (const c of d.slices) { pop(d.k, c); await wait(90); }
-      },
-      target(d, c) {
-        const free = d.patties.filter((p) => !p.userData.cheesed);
-        return free[d.slices.indexOf(c)] && free.length === 2 ? free[d.slices.indexOf(c)] : free[0];
-      },
-      async place(d, c, p, ui) {
-        c.userData.placed = true;
-        p.userData.cheesed = true;
-        const r0 = c.rotation.y;
-        d.k.tween(450, (e) => { c.rotation.y = r0 + 0.4 * e; });
-        await d.k.fly(c, V(p.position.x, PAN_Y + 0.2 + 0.012, p.position.z), 450, 0.7);
-        p.attach(c);
-        for (let i = 0; i < 4; i++) d.k.puff(V(p.position.x, 0.4, p.position.z), 0.6, 0.45);
-        this.placed++;
-        ui.progress(this.placed / 2);
-        await d.k.tween(900, (e) => BM.melt(c, e), ease.out);
-        if (this.placed === 2 && !this.finished) { this.finished = true; ui.next(); }
-      },
-      down(d, e) {
-        const free = d.slices.filter((c) => !c.userData.placed);
-        let c = d.k.pick(e, free);
-        if (!c) {
-          const p = d.k.point(e, TOP);
-          let bd = 1.3;
-          for (const x of free) { const dist = flat(p, x.position); if (dist < bd) { bd = dist; c = x; } }
-          // A tap on a patty uses the next slice.
-          if (!c && free.length) {
-            const pt = d.patties.find((x) => !x.userData.cheesed && flat(d.k.point(e, 0.26), x.position) < 0.9);
-            if (pt) { this.place(d, free[0], pt, this.ui); return; }
-          }
-        }
-        this.drag = c ? { c, x: e.clientX, y: e.clientY, moved: false } : null;
-      },
-      move(d, e) {
-        const g = this.drag;
-        if (!g) return;
-        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) g.moved = true;
-        if (!g.moved) return;
-        const p = d.k.point(e, 0.55);
-        g.c.position.set(p.x, 0.55, p.z);
-      },
-      up(d, e, ui) {
-        const g = this.drag;
-        this.drag = null;
-        if (!g || g.c.userData.placed) return;
-        if (!g.moved) return this.place(d, g.c, this.target(d, g.c), ui);
-        let best = null, bd = 1.2;
-        for (const p of d.patties.filter((x) => !x.userData.cheesed)) { const dist = flat(p.position, g.c.position); if (dist < bd) { bd = dist; best = p; } }
-        if (best) this.place(d, g.c, best, ui);
-        else d.k.fly(g.c, g.c.userData.home, 380, 0.3);
-      },
-      async skip(d, ui) {
-        this.drag = null;
-        for (const c of d.slices.filter((x) => !x.userData.placed)) { this.place(d, c, this.target(d, c), ui); await wait(160); }
-      }
+      up() { this.sw = null; },
+      end(d) { d.k.tickers.delete(this.tick); }
     },
     {
       title: 'Toast the buns',
-      hint: 'Tap each bun to toast it',
+      hint: 'Tap a bun to put them on the pan',
       async start(d) {
         const { k } = d;
-        this.done = 0;
-        this.finished = false;
+        this.started = false;
+        this.ready = false;
         d.plate = M.plate(0.66);
         d.plate.position.copy(PLATE);
         d.plate.scale.setScalar(0.001);
         k.stage.add(d.plate);
         await pop(k, d.plate);
-        d.patties.forEach((p, i) => k.fly(p, V(PLATE.x + i * 0.04, PLATE_Y + 0.1 + i * 0.23, PLATE.z - i * 0.03), 560 + i * 120, 0.9));
+        d.patties.forEach((p, i) => k.fly(p, V(PLATE.x + i * 0.04, PLATE_Y + 0.1 * d.size + i * 0.23 * d.size, PLATE.z - i * 0.03), 560 + i * 120, 0.9));
         for (let i = 0; i < 2; i++) {
           newBurger(d, i);
           const bottom = BM.bunBottom(), top = BM.bunTop();
@@ -408,173 +400,189 @@ export const burger = {
           for (const h of [bottom, top]) { h.scale.setScalar(0.001); k.stage.add(h); pop(k, h); }
           d.buns[i] = { bottom, top };
           await wait(120);
+          if (!alive(d)) return;
         }
+        this.ready = true;
       },
-      async toastBun(d, i, ui) {
+      // All four halves go cut side down on the pan and toast in real time.
+      async toast(d, ui) {
+        if (this.started || !this.ready) return;
+        this.started = true;
         const { k } = d;
-        const bun = d.buns[i];
-        bun.started = true;
-        const sb = V(PAN.x - 0.5 + i, 0, PAN.z + 0.48), st = V(PAN.x - 0.5 + i, 0, PAN.z - 0.48);
-        k.tween(520, (e) => { bun.bottom.rotation.x = Math.PI * e; });
-        await Promise.all([
-          k.fly(bun.bottom, V(sb.x, PAN_Y + 0.2, sb.z), 520, 0.9),
-          k.fly(bun.top, V(st.x, PAN_Y, st.z), 560, 1.1)
-        ]);
-        let last = 0;
-        await k.tween(1100, (e) => {
-          BM.toast(bun.bottom, e);
-          BM.toast(bun.top, e);
-          if (e - last > 0.12) { last = e; k.puff(V(sb.x, 0.3, (sb.z + st.z) / 2), 1.0, 0.45); }
-        }, ease.linear);
-        k.tween(520, (e) => { bun.bottom.rotation.x = Math.PI * (1 - e); });
-        await k.fly(bun.bottom, V(SPOTS[i].x, TOP, SPOTS[i].z), 520, 0.9);
-        d.burgers[i].attach(bun.bottom);
-        d.stackY[i] = TOP + 0.2;
-        this.done++;
-        ui.progress(this.done / 2);
-        if (this.done === 2 && !this.finished) { this.finished = true; ui.next(); }
+        const halves = d.buns.flatMap((b) => [b.bottom, b.top]);
+        await Promise.all(d.buns.map((bun, i) => {
+          const sb = V(PAN.x - 0.5 + i, 0, PAN.z + 0.48), st = V(PAN.x - 0.5 + i, 0, PAN.z - 0.48);
+          k.tween(520, (e) => { bun.bottom.rotation.x = Math.PI * e; });
+          return Promise.all([k.fly(bun.bottom, V(sb.x, PAN_Y + 0.2, sb.z), 520, 0.9), k.fly(bun.top, V(st.x, PAN_Y, st.z), 560, 1.1)]);
+        }));
+        if (!alive(d)) return;
+        const h = this.h = ui.heat({ food: 'buns', plural: true, kind: 'burn', ruin: 'burnt', cookS: 4, goodS: 3, overS: 2, objects: halves, action: 'Take them off' });
+        k.tickers.add(this.tick = (dt) => {
+          if (h.level < 1 && h.state !== 'off') for (const x of halves) BM.toast(x, h.level);
+          if (Math.random() < dt * 6) k.puff(V(PAN.x + (Math.random() - 0.5), 0.3, PAN.z), 1.0, 0.45);
+        });
+        const how = await h.done;
+        k.tickers.delete(this.tick);
+        if (how === 'over') ui.flaw('Buns a bit burnt');
+        await Promise.all(d.buns.map(async (bun, i) => {
+          k.tween(520, (e) => { bun.bottom.rotation.x = Math.PI * (1 - e); });
+          k.fly(bun.top, TOPS[i], 560 + i * 100, 0.9);
+          await k.fly(bun.bottom, V(SPOTS[i].x, TOP, SPOTS[i].z), 520, 0.9);
+          d.burgers[i].attach(bun.bottom);
+          d.stackY[i] = TOP + 0.2;
+        }));
+        d.tops = d.buns.map((b) => b.top);
+        ui.next();
       },
-      down(d, e, ui) {
-        const free = [0, 1].filter((i) => d.buns[i] && !d.buns[i].started);
-        if (!free.length) return;
-        const p = d.k.point(e, 0.3);
-        let best = free[0], bd = Infinity;
-        for (const i of free) { const dist = flat(p, SPOTS[i]); if (dist < bd) { bd = dist; best = i; } }
-        this.toastBun(d, best, ui);
-      },
+      flick(d, v) { if (this.h) this.h.takeOff(); },
+      down(d, e, ui) { if (!this.started) this.toast(d, ui); },
       async skip(d, ui) {
-        while (d.buns.length < 2) await wait(60);
-        for (const i of [0, 1]) if (!d.buns[i].started) { this.toastBun(d, i, ui); await wait(250); }
-      }
+        while (!this.ready) { await wait(60); if (!alive(d)) return; }
+        this.toast(d, ui);
+      },
+      end(d) { if (this.tick) d.k.tickers.delete(this.tick); }
     },
     {
-      title: 'Build the stack',
-      hint: 'Tap the lettuce',
-      async start(d) {
+      title: 'Build your burger',
+      hint: 'Tap what goes in, in any order. Tap Top bun to finish',
+      async start(d, ui) {
         const { k } = d;
-        this.n = 0;
-        this.busy = false;
         this.finished = false;
-        this.held = false;
-        this.auto = false;
-        this.tiltMag = 0;
-        d.tops = d.buns.map((b) => b.top);
-        d.tops.forEach((t, i) => k.fly(t, TOPS[i], 560 + i * 100, 0.9));
-        wait(250).then(() => k.fly(d.pan, V(5.2, 0, -1.4), 650, 0.2)).then(() => { d.pan.visible = false; });
-        d.leaves = [0, 1].map((i) => {
-          const l = BM.lettuce(i * 2);
-          l.position.set(LETTUCE.x + i * 0.05, 0.05 + i * 0.06, LETTUCE.z);
-          l.rotation.y = i * 1.3;
-          return l;
-        });
-        d.tomatoes = [0, 1].map((i) => {
-          const t = BM.tomato();
-          t.position.set(TOMATO.x + (i ? 0.22 : -0.22), 0.045 + i * 0.06, TOMATO.z + (i ? 0.05 : -0.05));
-          t.rotation.z = i ? -0.12 : 0;
-          return t;
-        });
+        this.queue = Promise.resolve();
+        this.warned = false;
+        d.count = {};
+        d.pattyIn = false;
+        k.fly(d.pan, V(5.2, 0, -1.4), 650, 0.2).then(() => { d.pan.visible = false; });
+        // The fillings, laid out to take from.
+        d.leaves = BM.lettuce(1);
+        d.leaves.position.set(LETTUCE.x, 0.05, LETTUCE.z);
+        d.tomatoes = BM.tomato();
+        d.tomatoes.position.set(TOMATO.x, 0.045, TOMATO.z);
         d.bottle = BM.sauceBottle();
         d.bottle.position.copy(SAUCE);
-        for (const o of [...d.leaves, ...d.tomatoes, d.bottle]) { o.scale.setScalar(0.001); k.stage.add(o); pop(k, o); await wait(60); }
-        k.tickers.add(this.tick = (dt, now) => {
-          if (this.n >= ORDER.length) return;
-          const s = 1 + 0.07 * Math.pow(Math.sin(now / 170), 2);
-          for (const o of this.items(d, ORDER[this.n])) if (!o.userData.taken) o.scale.setScalar(s);
+        for (const o of [d.leaves, d.tomatoes, d.bottle]) { o.scale.setScalar(0.001); k.stage.add(o); pop(k, o); }
+        this.amt = ui.amount({ label: 'Height', ideal: [0.35, 1.0] });
+        this.amt.set(0);
+        const items = [
+          ['patty', 'Patty', hex(BM.MINCE[d.kind || 'beef'].cooked), () => { const p = BM.patty(); BM.setMince(p, d.kind || 'beef'); BM.setFlat(p, 1); BM.setCook(p, 1, 1); return p; }],
+          ['lettuce', 'Lettuce', hex(BM.B.lettuce), () => BM.lettuce(1)],
+          ['tomato', 'Tomato', hex(BM.B.tomato), () => BM.tomato()],
+          ['onion', 'Onion', '#E9DDE6', () => BM.onion()],
+          ['pickles', 'Pickles', '#7A9A3A', () => BM.pickles()],
+          ['sauce', 'Sauce', hex(BM.B.sauce), () => BM.sauceBottle()],
+          ['top', 'Top bun', hex(BM.B.crust), () => BM.bunTop()]
+        ];
+        ui.choices(items.map(([id, name, swatch, make]) => ({ id: `bg-${id}`, name, swatch, make })), (id) => {
+          this.queue = this.queue.then(() => this.add(d, id.slice(3), ui));
         });
+        // A tall stack sways.
+        k.tickers.add(this.wobble = (dt, now) => {
+          const amp = Math.max(0, this.meter(d) - 0.85) * 0.07;
+          d.burgers.forEach((b, i) => { if (!b.userData.fallen) b.rotation.z = Math.sin(now / 210 + i * 1.7) * amp; });
+        });
+        d.wobble = this.wobble;
       },
-      items(d, key) {
-        return { lettuce: d.leaves, tomato: d.tomatoes, patty: d.patties, sauce: [d.bottle], top: d.tops }[key];
+      meter(d) { return (Math.max(...d.stackY) - TOP - 0.2) / 0.5; },
+      layer(d, id) {
+        if (id === 'patty') {
+          const half = 0.1 * d.size, cheese = d.cheeses.length / 2;
+          return [half, 2 * half + (cheese ? 0.02 + cheese * 0.026 : 0)];
+        }
+        return LAYER[id];
       },
-      centre(d, key) {
-        const list = this.items(d, key);
-        const c = V(0, 0, 0);
-        for (const o of list) c.add(o.position);
-        return c.multiplyScalar(1 / list.length);
-      },
-      async add(d, key, ui) {
+      async add(d, id, ui) {
+        if (this.finished || !alive(d)) return;
+        if (id === 'top') return this.close(d, ui);
         const { k } = d;
-        this.busy = true;
-        const list = this.items(d, key);
-        list.forEach((o) => { o.userData.taken = true; o.scale.setScalar(1); });
-        if (key === 'sauce') {
-          const bt = d.bottle;
-          for (const i of [0, 1]) {
-            const b = d.burgers[i], y = d.stackY[i];
-            const sq = BM.squiggle();
-            sq.position.set(0, y + LAYER.sauce[0], 0);
-            sq.userData.grow(0);
-            b.add(sq);
-            const r0 = bt.rotation.z;
-            k.tween(420, (e) => { bt.rotation.z = r0 + (Math.PI - r0) * e; });
-            await k.fly(bt, V(b.position.x - 0.34, y + 1.25, b.position.z), 420, 0.5);
-            bt.rotation.z = Math.PI;
-            // Tilting the phone (or pressing and holding) squeezes the sauce out along a zigzag.
-            ui.hint(ui.tilting ? 'Tilt the phone to squeeze' : 'Press and hold to squeeze');
-            this.squeezing = true;
-            await new Promise((done) => {
-              let e = 0;
-              const tick = (dt) => {
-                const rate = this.auto ? 1.4 : this.held ? 1.1 : Math.max(0, this.tiltMag - 0.15) * 2.4;
-                if (rate <= 0) return;
-                e = Math.min(1, e + (dt * rate) / 0.9);
-                sq.userData.grow(e);
-                bt.position.x = b.position.x - 0.34 + 0.68 * e;
-                bt.position.z = b.position.z + 0.24 * Math.sin(e * Math.PI * 5) * 0.8;
-                bt.scale.set(1 - 0.08 * Math.abs(Math.sin(e * 30)), 1, 1);
-                ui.progress((this.n + (i + e) / 2) / ORDER.length);
-                if (e >= 1) { k.tickers.delete(tick); done(); }
-              };
-              k.tickers.add(tick);
-            });
-            this.squeezing = false;
-            bt.scale.setScalar(1);
-            d.stackY[i] += LAYER.sauce[1];
-          }
-          k.tween(420, (e) => { bt.rotation.z = Math.PI * (1 - e); });
-          await k.fly(bt, SAUCE, 420, 0.5);
-          bt.rotation.z = 0;
+        let objs, from;
+        if (id === 'patty') {
+          if (d.pattyIn) { ui.hint('Both patties are in already'); return; }
+          d.pattyIn = true;
+          objs = d.patties;
         } else {
-          const [off, th] = LAYER[key];
-          await Promise.all(list.map(async (o, i) => {
-            await wait(i * 120);
-            const b = d.burgers[i];
-            await k.fly(o, V(b.position.x, d.stackY[i] + off, b.position.z), 540, 0.9);
-            o.rotation.z = 0;
-            b.attach(o);
-            d.stackY[i] += th;
-            k.tween(220, (e) => b.scale.set(1 + 0.04 * Math.sin(Math.PI * e), 1 - 0.04 * Math.sin(Math.PI * e), 1 + 0.04 * Math.sin(Math.PI * e)));
-          }));
+          objs = [0, 1].map((i) => (id === 'lettuce' ? BM.lettuce(i * 2 + (d.count.lettuce || 0)) : id === 'tomato' ? BM.tomato() : id === 'onion' ? BM.onion() : id === 'pickles' ? BM.pickles() : BM.squiggle()));
+          from = { lettuce: LETTUCE, tomato: TOMATO, sauce: SAUCE }[id] || V(0, 0, 3.2);
         }
-        this.n++;
-        ui.progress(this.n / ORDER.length);
-        this.busy = false;
-        if (this.n < ORDER.length) ui.hint(`Tap the ${LABEL[ORDER[this.n]]}`);
-        else if (!this.finished) { this.finished = true; ui.next(); }
+        d.count[id] = (d.count[id] || 0) + 1;
+        const [off, th] = this.layer(d, id);
+        await Promise.all(objs.map(async (o, i) => {
+          const b = d.burgers[i], y = d.stackY[i];
+          d.stackY[i] += th;
+          if (id === 'sauce') {
+            o.position.set(0, y + off, 0);
+            o.rotation.y = Math.random() * 3;
+            o.userData.grow(0);
+            b.add(o);
+            await k.tween(500, (e) => o.userData.grow(e), ease.linear);
+            return;
+          }
+          if (from) { o.position.set(from.x, 0.1, from.z); o.rotation.y = Math.random() * 3; k.stage.add(o); }
+          await wait(i * 100);
+          await k.fly(o, V(b.position.x, y + off, b.position.z), 480, 0.9);
+          o.rotation.x = o.rotation.z = 0;
+          b.attach(o);
+          k.tween(220, (e) => b.scale.set(1 + 0.04 * Math.sin(Math.PI * e), 1 - 0.04 * Math.sin(Math.PI * e), 1 + 0.04 * Math.sin(Math.PI * e)));
+        }));
+        if (!alive(d) || this.finished) return;
+        const m = this.meter(d);
+        this.amt.set(m);
+        if (m > 2.1) return this.topple(d, ui);
+        if (m > 1.0 && !this.warned) { this.warned = true; ui.hint('It is getting wobbly…'); }
       },
-      tilt(d, t) { this.tiltMag = Math.hypot(t.x, t.y); },
-      up() { this.held = false; },
-      down(d, e, ui) {
-        if (this.squeezing) { this.held = true; return; }
-        if (this.busy || this.n >= ORDER.length) return;
-        const p = d.k.point(e, 0.2);
-        let best = null, bd = 1.25;
-        for (const key of ORDER.slice(this.n)) { const dist = flat(p, this.centre(d, key)); if (dist < bd) { bd = dist; best = key; } }
-        if (!best) return;
-        if (best === ORDER[this.n]) return this.add(d, best, ui);
-        ui.hint(`Not yet. Tap the ${LABEL[ORDER[this.n]]}`);
-        for (const o of this.items(d, best)) {
-          const r0 = o.rotation.y;
-          d.k.tween(360, (t) => { o.rotation.y = r0 + 0.25 * Math.sin(t * Math.PI * 3) * (1 - t); });
-        }
+      // Piled too high, both stacks fall over.
+      async topple(d, ui) {
+        this.finished = true;
+        ui.choicesDone();
+        this.amt.done();
+        const { k } = d;
+        // They tip over toward the cook, and the layers slide apart as they go.
+        await Promise.all(d.burgers.map((b, i) => {
+          b.userData.fallen = true;
+          const r0 = b.rotation.z, x0 = b.position.x, z0 = b.position.z, dir = i ? 1 : -1;
+          const parts = b.children.map((c) => ({ c, x: c.position.x, z: c.position.z, dx: (Math.random() - 0.5) * 0.5 * c.position.y, dz: (Math.random() - 0.3) * 0.4 * c.position.y }));
+          return k.tween(700, (e) => {
+            b.rotation.z = r0 + (dir * 0.35 - r0) * e;
+            b.rotation.x = 1.4 * e;
+            b.position.set(x0 - dir * 0.15 * e, 0.12 * Math.sin(Math.PI * e), z0 - 0.2 * e);
+            for (const p of parts) { p.c.position.x = p.x + p.dx * e; p.c.position.z = p.z + p.dz * e; }
+          }, easeIn);
+        }));
+        for (let i = 0; i < 8; i++) k.puff(V(0, 0.3, BOARD_Z), 2, 0.6);
+        ui.ruin({ title: 'The stack toppled over', hint: 'Piled too high to stand. Throw it away and start again', objects: d.burgers });
       },
+      async close(d, ui) {
+        this.finished = true;
+        ui.choicesDone();
+        const how = this.amt.verdict();
+        this.amt.done();
+        if (!d.pattyIn) ui.flaw('No patty: just a salad bun');
+        if ((d.count.sauce || 0) >= 3) ui.flaw('Dripping with sauce');
+        if (how === 'much') { d.tall = true; ui.flaw('Stacked very tall: hard to bite'); }
+        else if (this.meter(d) < 0.1) ui.flaw('Nothing much in it');
+        const { k } = d;
+        await Promise.all(d.tops.map(async (t, i) => {
+          await wait(i * 120);
+          const b = d.burgers[i];
+          await k.fly(t, V(b.position.x, d.stackY[i], b.position.z), 540, 0.9);
+          b.attach(t);
+          d.stackY[i] += LAYER.top[1];
+        }));
+        if (!d.tall) { k.tickers.delete(this.wobble); d.burgers.forEach((b) => { b.rotation.z = 0; }); }
+        ui.next();
+      },
+      // Done for you: a classic stack with whatever is still missing.
       async skip(d, ui) {
-        this.auto = true;
-        while (this.n < ORDER.length) {
-          if (this.busy) { await wait(60); continue; }
-          await this.add(d, ORDER[this.n], ui);
+        if (this.finished) return;
+        await this.queue;
+        for (const id of ['lettuce', 'tomato', 'patty', 'sauce']) {
+          if (this.finished || !alive(d)) return;
+          if (id === 'patty' ? d.pattyIn : d.count[id]) continue;
+          if (this.meter(d) > 1.0) break;
+          await this.add(d, id, ui);
         }
+        if (!this.finished) await this.close(d, ui);
       },
-      end(d) { d.k.tickers.delete(this.tick); }
+      end(d) { if (!d.tall) d.k.tickers.delete(this.wobble); }
     },
     {
       title: 'Pick on top',
@@ -585,11 +593,15 @@ export const burger = {
         this.drag = null;
         this.finished = false;
         this.ready = false;
+        // Patties left out of the burger go away with the plate.
+        if (!d.pattyIn) d.patties.forEach((p) => d.plate.attach(p));
         k.fly(d.plate, V(-5, 0, -1.2), 600, 0.2).then(() => { d.plate.visible = false; });
         k.fly(d.bottle, BOTTLE_REST, 600, 0.6);
+        for (const o of [d.leaves, d.tomatoes]) k.fly(o, V(o.position.x * 2, 0, -4.5), 600, 0.3).then(() => { o.visible = false; });
         this.high = Math.max(...d.stackY) + 0.3;
         d.picks = [0, 1].map((i) => {
           const p = makePick(i);
+          p.userData.low = d.stackY[i] - 0.83;
           p.position.set(SPOTS[i].x, this.high, SPOTS[i].z);
           p.scale.setScalar(0.001);
           k.stage.add(p);
@@ -600,7 +612,7 @@ export const burger = {
       },
       set(d, t) {
         this.t = t;
-        d.picks.forEach((p) => { p.position.y = this.high + (PICK_LOW - this.high) * t; });
+        d.picks.forEach((p) => { p.position.y = this.high + (p.userData.low - this.high) * t; });
         const sq = 1 - 0.06 * Math.max(0, t - 0.15);
         d.burgers.forEach((b) => b.scale.set(1, sq, 1));
         this.ui.progress(t);
@@ -628,7 +640,7 @@ export const burger = {
       },
       async skip(d, ui) {
         this.drag = null;
-        while (!this.ready) await wait(60);
+        while (!this.ready) { await wait(60); if (!alive(d)) return; }
         this.finish(d, ui);
       }
     }

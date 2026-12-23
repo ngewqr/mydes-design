@@ -96,6 +96,26 @@ export function toast(t, L) {
   u.tex.needsUpdate = true;
 }
 
+// Past toasted: the tortilla darkens and the spots go black. 0 = just toasted, 1 = burnt.
+const CHAR = new THREE.Color(0x3A2314);
+export function char(t, x) {
+  const u = t.userData;
+  u.char = x;
+  u.mat.color.copy(TOASTED).lerp(CHAR, x * 0.85);
+  const q = Math.round(x * 12);
+  if (q === u.charLevel) return;
+  u.charLevel = q;
+  u.level = -1;
+  toast(t, 1);
+  u.mat.color.copy(TOASTED).lerp(CHAR, x * 0.85);
+  const g = u.canvas.getContext('2d');
+  for (const s of u.spots) {
+    g.fillStyle = `rgba(30, 14, 6, ${Math.min(0.9, x * 1.2)})`;
+    g.beginPath(); g.ellipse(s.x, s.y, s.r * (1 + x), s.r * 0.8 * (1 + x), s.x, 0, Math.PI * 2); g.fill();
+  }
+  u.tex.needsUpdate = true;
+}
+
 // Bends the sheet around its middle line (along z): a round bottom, then straight sides.
 // f = 0 is flat, f = 1 is a taco shell standing up.
 export function fold(t, f) {
@@ -277,22 +297,121 @@ export function smallBowl(r = 0.46) {
 }
 
 // ---------- Fillings and toppings ----------
-// Cooked mince in the bottom of a shell (the shell's spine is at y = 0).
-export function filling() {
+// What can go in the pan: raw colour, cooked colour, and the shape of a bit.
+export const FILLS = {
+  beef: { name: 'Beef mince', raw: 0xD77F76, cooked: 0x7A4124 },
+  chicken: { name: 'Chicken', raw: 0xF2CDBE, cooked: 0xD9A35E },
+  pork: { name: 'Al pastor', raw: 0xE8977F, cooked: 0xB4502A },
+  beans: { name: 'Black beans', raw: 0x4A2E2A, cooked: 0x2E1B19 },
+  mushroom: { name: 'Mushrooms', raw: 0xDCCFB8, cooked: 0x8C6B48 },
+  peppers: { name: 'Peppers', raw: 0xD93A2A, cooked: 0xB8301F, alt: [0x4F9A2E, 0x3E7F22] },
+  onion: { name: 'Onion', raw: 0xF3EBD6, cooked: 0xE2B872 }
+};
+const geos = {};
+function bitGeo(kind) {
+  if (geos[kind]) return geos[kind];
+  let g;
+  if (kind === 'beef') g = new THREE.IcosahedronGeometry(0.075, 0);
+  else if (kind === 'chicken') g = new THREE.BoxGeometry(0.13, 0.07, 0.09);
+  else if (kind === 'pork') g = new THREE.BoxGeometry(0.11, 0.05, 0.11);
+  else if (kind === 'beans') { g = new THREE.SphereGeometry(0.05, 8, 6); g.scale(1.4, 0.8, 1); }
+  else if (kind === 'mushroom') g = new THREE.CylinderGeometry(0.08, 0.08, 0.035, 12, 1, false, 0, Math.PI);
+  else if (kind === 'peppers') g = new THREE.BoxGeometry(0.2, 0.025, 0.045);
+  else g = new THREE.BoxGeometry(0.09, 0.05, 0.09);
+  return (geos[kind] = g);
+}
+
+// A set of materials for one pan of filling: one per kind (peppers get a green one too), so the
+// whole pan cooks and browns together.
+export function panMats() {
+  const m = {};
+  for (const [k, f] of Object.entries(FILLS)) {
+    m[k] = mat(f.raw, { roughness: k === 'peppers' ? 0.4 : 0.8 });
+    if (f.alt) m[k + '2'] = mat(f.alt[0], { roughness: 0.4 });
+  }
+  return m;
+}
+// 0 = raw, 1 = cooked.
+export function cookMats(m, t) {
+  for (const [k, f] of Object.entries(FILLS)) {
+    m[k].color.setHex(f.raw).lerp(new THREE.Color(f.cooked), t);
+    if (f.alt) m[k + '2'].color.setHex(f.alt[0]).lerp(new THREE.Color(f.alt[1]), t);
+  }
+}
+// Past cooked: everything goes dark. 0 = cooked, 1 = burnt.
+const BURNT = new THREE.Color(0x24150C);
+export function charMats(m, x) {
+  for (const [k, f] of Object.entries(FILLS)) {
+    m[k].color.setHex(f.cooked).lerp(BURNT, x * 0.85);
+    if (f.alt) m[k + '2'].color.setHex(f.alt[1]).lerp(BURNT, x * 0.85);
+  }
+}
+
+export function bit(kind, mats, i = 0) {
+  const alt = FILLS[kind].alt && i % 2;
+  const m = new THREE.Mesh(bitGeo(kind), mats[alt ? kind + '2' : kind]);
+  m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  m.userData.big = kind === 'beef' ? 1 + Math.random() * 0.6 : 1;
+  m.scale.setScalar(m.userData.big);
+  m.castShadow = true;
+  return m;
+}
+
+// A raw handful, for the ingredient chips.
+export function handful(kind) {
   const g = new THREE.Group();
-  const meat = mat(T.meat, { roughness: 0.85 });
-  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10), meat);
-  mound.scale.set(0.62, 0.55, 2.0);
-  mound.position.y = 0.2;
-  g.add(mound);
-  const geo = new THREE.IcosahedronGeometry(0.05, 0);
-  for (let i = 0; i < 14; i++) {
-    const b = new THREE.Mesh(geo, i % 5 === 0 ? mat(0xE2B872, { roughness: 0.6 }) : meat);
-    b.position.set((Math.random() - 0.5) * 0.2, 0.26 + Math.random() * 0.06, (Math.random() - 0.5) * 0.7);
-    b.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+  const mats = panMats();
+  for (let i = 0; i < 9; i++) {
+    const b = bit(kind, mats, i);
+    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.22;
+    b.position.set(Math.cos(a) * d, 0.05 + Math.random() * 0.08, Math.sin(a) * d);
     g.add(b);
   }
+  return g;
+}
+
+// Filling inside a shell (the shell's spine is at y = 0), or on a flat tortilla. mix is a list
+// of kinds (one per handful, repeats allowed), char 0..1 how dark it went in the pan.
+const mixColor = (mix, char = 0, cooked = true) => {
+  const c = new THREE.Color(0, 0, 0);
+  for (const k of mix) c.add(new THREE.Color(cooked ? FILLS[k].cooked : FILLS[k].raw));
+  c.multiplyScalar(1 / mix.length);
+  return c.lerp(BURNT, char * 0.85);
+};
+export function filling(mix = ['beef', 'beef', 'onion'], char = 0) {
+  const g = new THREE.Group();
+  const mats = panMats();
+  charMats(mats, char);
+  const meat = mat(mixColor(mix, char).getHex(), { roughness: 0.85 });
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10), meat);
+  g.add(mound);
+  const bits = new THREE.Group();
+  for (let i = 0; i < 16; i++) {
+    const kind = mix[i % mix.length];
+    const b = bit(kind, mats, i);
+    b.scale.multiplyScalar(0.7);
+    b.userData.u = [(Math.random() - 0.5), Math.random(), (Math.random() - 0.5)];
+    bits.add(b);
+  }
+  g.add(bits);
+  g.userData = { mound, bits, amount: 1, fold: 1 };
+  setFill(g, 1, 1);
   return shade(g);
+}
+// amount: 0.25 a spoonful, 0.5 to 0.8 a good taco, past 1 overfilled. fold: 0 flat, 1 in a shell.
+export function setFill(g, amount, fold) {
+  const u = g.userData;
+  u.amount = amount;
+  u.fold = fold;
+  g.visible = amount > 0.01;
+  const s = 0.55 + 0.55 * Math.min(1.8, amount);
+  const lerp = (a, b) => a + (b - a) * fold;
+  u.mound.scale.set(lerp(1.3, 0.62) * s, lerp(0.35, 0.55) * s, lerp(1.6, 2.0) * Math.min(s, 1.25));
+  u.mound.position.y = lerp(0.035, 0.2 + 0.04 * Math.max(0, amount - 1));
+  for (const b of u.bits.children) {
+    const [x, y, z] = b.userData.u;
+    b.position.set(x * lerp(0.5, 0.2) * s, lerp(0.07, 0.26) * (0.8 + 0.4 * s) + y * 0.06, z * lerp(0.55, 0.7) * Math.min(s, 1.25));
+  }
 }
 
 export function shred(kind) {
@@ -309,6 +428,55 @@ export function dice(kind) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(kind === 'tomato' ? T.tomato : T.avocado, { roughness: kind === 'tomato' ? 0.35 : 0.55 }));
   m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
   return shade(m);
+}
+
+// The other toppings: onion, coriander, jalapeño rings and sour cream.
+export const TOPS = {
+  lettuce: { name: 'Lettuce', swatch: '#7DBA4C' },
+  cheese: { name: 'Cheese', swatch: '#F2B33A' },
+  tomato: { name: 'Tomato', swatch: '#D63A2A' },
+  avocado: { name: 'Avocado', swatch: '#9CC456' },
+  onion: { name: 'Red onion', swatch: '#B8517A' },
+  coriander: { name: 'Coriander', swatch: '#3F8A2E' },
+  jalapeno: { name: 'Jalapeño', swatch: '#4E9A35' },
+  cream: { name: 'Sour cream', swatch: '#F7F3EA' }
+};
+export function topping(kind) {
+  if (kind === 'lettuce' || kind === 'cheese') return shred(kind);
+  if (kind === 'tomato' || kind === 'avocado') return dice(kind);
+  let m;
+  if (kind === 'onion') m = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 14, Math.PI), mat(0xB8517A, { roughness: 0.4 }));
+  else if (kind === 'coriander') { m = new THREE.Mesh(new THREE.CircleGeometry(0.05, 6), mat(0x3F8A2E, { roughness: 0.5, side: THREE.DoubleSide })); m.scale.set(1, 0.8, 1); }
+  else if (kind === 'jalapeno') m = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.018, 6, 14), mat(0x4E9A35, { roughness: 0.35 }));
+  else { m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), mat(0xF7F3EA, { roughness: 0.3 })); m.scale.set(1.2, 0.45, 1); }
+  m.rotation.set((Math.random() - 0.5) * 1.2 - (kind === 'coriander' ? Math.PI / 2 : 0), Math.random() * Math.PI, (Math.random() - 0.5) * 0.6);
+  return shade(m);
+}
+// A pinch of one topping, for the chips.
+export function pinch(kind) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const p = topping(kind);
+    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.15;
+    p.position.set(Math.cos(a) * d, 0.03 + Math.random() * 0.05, Math.sin(a) * d);
+    p.scale.multiplyScalar(1.4);
+    g.add(p);
+  }
+  return g;
+}
+
+// A little pool of lime juice or drips on the table.
+export function pool(color = 0xD9EBA8, opacity = 0.7) {
+  const geo = new THREE.CircleGeometry(1, 20);
+  const p = geo.attributes.position;
+  for (let i = 1; i < p.count; i++) {
+    const a = Math.atan2(p.getY(i), p.getX(i)), k = 1 + Math.sin(a * 3) * 0.15;
+    p.setXY(i, p.getX(i) * k, p.getY(i) * k);
+  }
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat(color, { roughness: 0.1, transparent: true, opacity }));
+  m.receiveShadow = true;
+  return m;
 }
 
 // What sits in each topping bowl.

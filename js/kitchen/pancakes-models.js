@@ -62,6 +62,7 @@ function pancakeGeos() {
 }
 
 // A pancake: g sits at its base; body spins for the flip; inner holds the wedges and bubbles.
+// Each mesh is tagged with its role, so materials can be put back after the heat clones them.
 export function pancake() {
   const G = pancakeGeos();
   const mats = {
@@ -78,7 +79,10 @@ export function pancake() {
   body.add(inner);
   for (let w = 0; w < 6; w++) {
     const phiC = (w + 0.5) * S;
-    const parts = [new THREE.Mesh(G.bot[w], mats.bot), new THREE.Mesh(G.top[w], mats.top)];
+    const bot = new THREE.Mesh(G.bot[w], mats.bot), top = new THREE.Mesh(G.top[w], mats.top);
+    bot.userData.role = 'bot';
+    top.userData.role = 'top';
+    const parts = [bot, top];
     for (const phi of [w * S, (w + 1) * S]) {
       const f = new THREE.Mesh(G.face, mats.crumb);
       f.rotation.y = phi - Math.PI / 2;
@@ -87,6 +91,7 @@ export function pancake() {
       f.position.y = H * 0.03;
       // Hidden until a neighbouring wedge is eaten and this side is on show.
       f.userData.face = true;
+      f.userData.role = 'crumb';
       f.visible = false;
       parts.push(f);
     }
@@ -103,23 +108,93 @@ export function pancake() {
     b.rotation.x = -Math.PI / 2;
     b.userData.size = 0.016 + Math.random() * 0.022;
     b.userData.at = 0.28 + (i / 16) * 0.3;
+    b.userData.role = 'skip';
     b.scale.setScalar(0.001);
     bubbles.add(b);
   }
   inner.add(bubbles);
-  g.userData = { body, inner, bubbles, mats, cook: 0, cook2: 0, fill: 0 };
+  // A wet, pale middle on the first side, for a pancake poured too thick to cook through.
+  const raw = new THREE.Group();
+  const rawMat = mat(P.raw, { roughness: 0.15, emissive: 0x2A2010, side: THREE.DoubleSide });
+  for (let w = 0; w < 6; w++) {
+    const th = w * S;
+    const m = new THREE.Mesh(new THREE.CircleGeometry(0.26, 6, th, S), rawMat);
+    m.rotation.x = Math.PI / 2;
+    m.position.y = -0.003;
+    const tc = th + S / 2;
+    m.userData.phiC = ((Math.atan2(Math.cos(tc), Math.sin(tc)) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    m.userData.role = 'skip';
+    m.visible = false;
+    raw.add(m);
+  }
+  inner.add(raw);
+  // Mix-ins (berries, chocolate chips) and flour lumps sit in the batter, poking out of both faces.
+  const bits = new THREE.Group();
+  inner.add(bits);
+  g.userData = { body, inner, bubbles, raw, bits, mats, cook: 0, cook2: 0, burn1: 0, burn2: 0, fill: 0 };
   shade(g);
   inner.traverse((o) => { if (o.userData.face || o.parent === bubbles) o.castShadow = false; });
   return g;
 }
 
+// Shows the wet middle (kept per piece, so it rides along when the stack is cut).
+export function showRaw(pk) { for (const m of pk.userData.raw.children) m.visible = true; }
+
+// Puts the pancake's own materials back on every mesh (the heat clones them once cooked).
+export function relink(pk) {
+  const u = pk.userData;
+  pk.traverse((o) => { const r = o.userData.role; if (o.isMesh && u.mats[r] && o.material !== u.mats[r]) o.material = u.mats[r]; });
+}
+
+const BIT = {
+  berry: { color: 0x3A3D74, r: 0.042, rough: 0.4 },
+  choc: { color: 0x4A2A18, r: 0.032, rough: 0.5 },
+  lump: { color: 0xF3E3BC, r: 0.03, rough: 0.95 }
+};
+const bitGeo = new THREE.SphereGeometry(1, 10, 8);
+// Scatters n bits of a kind through the pancake.
+export function addBits(pk, kind, n) {
+  const b = BIT[kind], m = mat(b.color, { roughness: b.rough });
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (R - 0.12);
+    for (const y of [0.004, H - 0.004]) {
+      const s = new THREE.Mesh(bitGeo, m);
+      const sz = b.r * (0.7 + Math.random() * 0.6);
+      s.scale.set(sz, sz * 0.55, sz);
+      s.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      s.userData.role = 'skip';
+      s.userData.phiC = ((Math.atan2(s.position.x, s.position.z) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      pk.userData.bits.add(s);
+    }
+  }
+}
+
+// Breaks a pancake into ragged pieces: a flip before it had set.
+export function tear(pk) {
+  const u = pk.userData;
+  u.torn = true;
+  for (const o of u.inner.children) {
+    if (o.userData.phiC == null || o === u.bits) continue;
+    const w = Math.floor(o.userData.phiC / S);
+    const off = [0.05, 0.015, 0.06, 0.02, 0.045, 0.01][w];
+    o.position.x = Math.sin(o.userData.phiC) * off;
+    o.position.z = Math.cos(o.userData.phiC) * off;
+    o.rotation.y = [0.06, -0.04, 0.03, -0.07, 0.05, -0.02][w];
+    if (o.userData.face) o.visible = true;
+  }
+}
+
 const tmp = new THREE.Color();
-// Colours for how far each side has cooked.
+const BURNT = new THREE.Color(0x2A160B);
+// Colours for how far each side has cooked, and how far past it each side has gone.
 export function cookPancake(pk) {
   const u = pk.userData;
   const c = Math.min(1, u.cook), c2 = Math.min(1, u.cook2);
-  u.mats.bot.color.copy(tmp.setHex(P.raw)).lerp(new THREE.Color(P.golden), c);
-  u.mats.top.color.copy(tmp.setHex(P.raw)).lerp(new THREE.Color(P.goldenLight), c2);
+  u.mats.bot.color.copy(tmp.setHex(P.raw)).lerp(new THREE.Color(P.golden), c).lerp(BURNT, u.burn1 * 0.9);
+  u.mats.top.color.copy(tmp.setHex(P.raw)).lerp(new THREE.Color(P.goldenLight), c2).lerp(BURNT, u.burn2 * 0.9);
+  // Just before it is ruined, the smoke and heat char the edges on show too.
+  const ch = u.char || 0;
+  if (ch) { u.mats.bot.color.lerp(BURNT, ch); u.mats.top.color.lerp(BURNT, ch); }
   u.mats.top.roughness = 0.3 + 0.35 * Math.max(c, c2);
   for (const b of u.bubbles.children) {
     const s = THREE.MathUtils.clamp((c - b.userData.at) / 0.08, 0, 1);
@@ -157,20 +232,24 @@ export function innerR(y) {
   return 0.858 + ((y - 0.34) / 0.3) * 0.187;
 }
 
-// Milk with a heap of flour and two yolks, which stir together into batter.
+// What goes in the bowl: milk, a heap of flour, yolks and mix-ins, which stir together into batter.
+// Each starts hidden; the cook adds them.
 export function batterMix() {
   const g = new THREE.Group();
   const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 48), mat(P.milk, { map: swirl(), roughness: 0.25 }));
   pool.rotation.x = -Math.PI / 2;
+  pool.visible = false;
   const flour = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 12), mat(P.flour, { roughness: 0.95 }));
-  flour.scale.set(1, 0.5, 1);
-  flour.position.set(-0.15, 0.4, 0.1);
+  flour.scale.setScalar(0.001);
+  flour.position.set(-0.15, 0.3, 0.1);
   const yolks = [];
-  for (const [x, z] of [[0.38, -0.22], [0.32, 0.28]]) {
+  for (let i = 0; i < 6; i++) {
     const y = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 12), mat(P.yolk, { roughness: 0.25 }));
-    y.scale.set(1, 0.6, 1);
-    y.position.set(x, 0.41, z);
+    const a = -0.6 + i * 1.05;
+    y.position.set(0.12 + Math.cos(a) * 0.3, 0.3, Math.sin(a) * 0.3);
     y.userData.home = y.position.clone();
+    y.scale.setScalar(0.001);
+    y.visible = false;
     yolks.push(y);
   }
   const lumps = new THREE.Group();
@@ -179,15 +258,28 @@ export function batterMix() {
   for (let i = 0; i < 34; i++) {
     const m = new THREE.Mesh(lg, lm);
     const a = Math.random() * Math.PI * 2, r = 0.15 + Math.sqrt(Math.random()) * 0.6;
-    m.position.set(Math.cos(a) * r, 0.41, Math.sin(a) * r);
+    m.position.set(Math.cos(a) * r, 0.3, Math.sin(a) * r);
     m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     m.userData.s = 0.6 + Math.random() * 0.8;
-    m.scale.setScalar(m.userData.s);
+    m.scale.setScalar(0.001);
     lumps.add(m);
   }
-  g.add(pool, flour, ...yolks, lumps);
-  g.userData = { pool, flour, yolks, lumps };
+  // Berries and chocolate chips floating in the batter.
+  const mixins = new THREE.Group();
+  g.add(pool, flour, ...yolks, lumps, mixins);
+  g.userData = { pool, flour, yolks, lumps, mixins };
   return shade(g);
+}
+
+// One mix-in in the bowl, at a random spot in the batter.
+export function mixin(kind) {
+  const b = BIT[kind];
+  const m = new THREE.Mesh(bitGeo, mat(b.color, { roughness: b.rough }));
+  const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.6;
+  m.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+  m.scale.setScalar(b.r * 1.6);
+  m.castShadow = true;
+  return m;
 }
 
 export function whisk() {

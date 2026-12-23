@@ -4,6 +4,7 @@
 import { Kitchen } from './scene.js';
 import { touch, motion } from './gestures.js';
 import { Garnish } from './garnish.js';
+import { Heat, bin } from './heat.js';
 import { TOPPINGS, MENU } from './extras.js';
 import { dumplings } from './dumplings.js';
 import { ramen } from './ramen.js';
@@ -25,7 +26,7 @@ const SOON = [
 const $ = (id) => document.getElementById(id);
 const k = new Kitchen($('table'));
 const gar = new Garnish(k);
-let dish = null, d = null, idx = -1, cur = null, mode = 'menu', busy = false, gift = null;
+let dish = null, d = null, idx = -1, cur = null, mode = 'menu', busy = false, gift = null, heat = null, grades = [], flaws = [];
 
 // ---------- Step card ----------
 function card({ num = '', title, hint = '', bar = null }) {
@@ -52,15 +53,30 @@ const ui = {
   hint(t) { $('stepHint').textContent = t; },
   // True once the phone's tilt sensor is sending readings (never on a desktop).
   get tilting() { return motion.live; },
+  // Real cooking time for a heat step: see heat.js.
+  heat(opts) { return new Heat(k, opts, heatHooks); },
+  // A free amount: the cook adds as much as they like; the meter shows the band that works.
+  //   const a = ui.amount({ label: 'Filling', ideal: [0.45, 0.7] }); a.set(v); a.verdict() -> 'little' | 'right' | 'much'
+  amount(opts) { return amount(opts); },
+  // A mistake that carries on: shown on the result, e.g. ui.flaw('Too much soy: a bit salty').
+  flaw(text) { if (!flaws.includes(text)) flaws.push(text); },
+  get flaws() { return flaws.slice(); },
+  // Food that cannot be saved: it goes in the bin and the dish starts again.
+  //   ui.ruin({ title: 'The dumplings burst', hint: 'Too much filling…', objects: [...] })
+  ruin(opts) { ruin(opts); },
+  // A row of ingredient chips during a step, for free choices. items: [{ id, name, swatch, make? }].
+  // pick(id) runs on every tap; the chip stays lit while chosen. Call ui.choicesDone() to hide it.
+  choices(items, pick) { choices(items, pick); },
+  choicesDone() { if (mode === 'cook') $('tops').hidden = true; },
   next() {
     const at = idx;
-    setTimeout(() => { if (idx === at) nextStep(); }, 450);
+    setTimeout(() => { if (idx === at && mode === 'cook') nextStep(); }, 450);
   }
 };
 
 // Shows the named panels and hides the rest.
 function show(...ids) {
-  for (const s of ['menu', 'ready', 'tops', 'after', 'giftSheet', 'giftNote']) $(s).hidden = !ids.includes(s);
+  for (const s of ['menu', 'ready', 'tops', 'ruined', 'after', 'giftSheet', 'giftNote']) $(s).hidden = !ids.includes(s);
   $('foot').hidden = mode !== 'cook';
 }
 
@@ -95,6 +111,7 @@ function buildMenu() {
 
 function menu() {
   mode = 'menu';
+  if (heat) heat.stop();
   gift = null;
   history.replaceState(null, '', location.pathname);
   k.reset();
@@ -138,6 +155,10 @@ function pictures() {
 function cook(x) {
   dish = x;
   mode = 'cook';
+  heat = null;
+  grades = [];
+  flaws = [];
+  $('amt').hidden = true;
   k.reset();
   gar.clear();
   d = dish.setup(k);
@@ -152,6 +173,10 @@ function nextStep() {
   if (idx >= dish.steps.length) return ready();
   cur = dish.steps[idx];
   cur.ui = ui;
+  if (amt) amt.done();
+  $('tops').hidden = true;
+  // Only steps that can be done for you offer it (a heat step hides it while cooking).
+  $('skipBtn').hidden = !cur.skip;
   // Hold the phone however it is held now as "flat" for tilting.
   motion.level();
   const hint = motion.live && cur.hintTilt ? cur.hintTilt : cur.hint;
@@ -163,7 +188,8 @@ function nextStep() {
 async function ready() {
   mode = 'serving';
   cur = null;
-  card({ title: dish.ready, hint: 'Have some, or wrap it up for someone' });
+  if (amt) amt.done();
+  card({ title: dish.ready, hint: verdict() });
   show('ready');
   await dish.serve(d);
   if (mode !== 'serving') return;
@@ -172,16 +198,114 @@ async function ready() {
   show('ready', 'tops');
 }
 
+// ---------- Heat ----------
+// The gauge in the step card, the button that takes the food off, and the bin for ruined food.
+const heatHooks = {
+  show(h) {
+    heat = h;
+    const e = $('heat');
+    e.style.setProperty('--good', `${60 * h.goodEnd}%`);
+    e.style.setProperty('--over', `${60 * (h.overEnd - h.goodEnd)}%`);
+    e.hidden = false;
+    $('offBtn').textContent = h.o.action;
+    $('offBtn').hidden = false;
+    $('skipBtn').hidden = true;
+    this.gauge(h);
+  },
+  hide(h) {
+    if (heat !== h) return;
+    heat = null;
+    $('heat').hidden = true;
+    $('offBtn').hidden = true;
+    $('skipBtn').hidden = !(cur && cur.skip);
+  },
+  gauge(h) {
+    const at = h.level < 1 ? h.level * 40 : 40 + (h.level - 1) * 60;
+    $('heatPin').style.left = `${Math.min(100, at)}%`;
+  },
+  say(t) { if (mode === 'cook') ui.hint(t); },
+  off(h, how) {
+    grades.push(how);
+    toast(how === 'perfect' ? 'Just right' : `A little overdone`);
+  },
+  ruined(h) {
+    ruin({ title: h.o.ruinTitle || `The ${h.o.food} ${h.o.plural ? 'are' : 'is'} ${h.o.ruin}`, objects: h.o.objects });
+  }
+};
+let ruinedObjs = null;
+
+function ruin({ title, hint = 'Throw it in the bin and start again', objects = [] }) {
+  if (heat) heat.stop('ruined');
+  mode = 'ruined';
+  $('amt').hidden = true;
+  card({ title, hint });
+  show('ruined');
+  ruinedObjs = objects;
+}
+
+// How it turned out, from the heat and the mistakes along the way.
+function verdict() {
+  if (flaws.length) return flaws.join(' · ');
+  if (grades.includes('over')) return 'A little overdone, but still tasty';
+  return grades.length ? 'Cooked just right' : 'Have some, or wrap it up for someone';
+}
+
+let amt = null;
+function amount({ label = 'Amount', ideal = [0.4, 0.7] }) {
+  const el = $('amt');
+  $('amtBand').style.left = `${ideal[0] * 80}%`;
+  $('amtBand').style.width = `${(ideal[1] - ideal[0]) * 80}%`;
+  el.hidden = false;
+  const a = amt = {
+    value: 0,
+    set(v) {
+      a.value = Math.max(0, v);
+      $('amtFill').style.width = `${Math.min(100, a.value * 80)}%`;
+      const w = a.verdict();
+      $('amtFill').classList.toggle('much', w === 'much');
+      $('amtLabel').textContent = `${label}: ${w === 'little' ? 'a little' : w === 'right' ? 'just right' : 'a lot'}`;
+    },
+    verdict() { return a.value < ideal[0] ? 'little' : a.value <= ideal[1] ? 'right' : 'much'; },
+    done() { if (amt === a) { el.hidden = true; amt = null; } }
+  };
+  a.set(0);
+  return a;
+}
+
+$('offBtn').addEventListener('click', () => { if (heat) heat.takeOff(); });
+$('binBtn').addEventListener('click', async () => {
+  if (mode !== 'ruined' || busy) return;
+  busy = true;
+  show();
+  const b = bin();
+  b.position.set(2.7, 0, 1.9);
+  b.scale.setScalar(0.001);
+  k.stage.add(b);
+  await k.tween(350, (e) => b.scale.setScalar(Math.max(0.001, e)));
+  for (const o of ruinedObjs || []) {
+    if (!o) continue;
+    k.stage.attach(o);
+    const s0 = o.scale.clone();
+    k.tween(600, (e) => o.scale.copy(s0).multiplyScalar(Math.max(0.001, 1 - 0.7 * e)));
+    await k.fly(o, b.position.clone().setY(1.0), 600, 1.2);
+    o.visible = false;
+  }
+  await k.tween(250, (e) => { b.rotation.z = Math.sin(e * Math.PI * 3) * 0.08; });
+  busy = false;
+  ruinedObjs = null;
+  cook(dish);
+});
+
 // ---------- Toppings ----------
 // Once the dish is ready the cook can pick a topping from the tray and tap, drag or shake to add it.
 let pick = null, lastAdd = null;
 const icons = new Map();
 
-function icon(id) {
+function icon(id, make = (s) => TOPPINGS[id].make(s)) {
   if (icons.has(id)) return icons.get(id);
   let url = null;
   try {
-    const o = TOPPINGS[id].make(7);
+    const o = make(7);
     o.position.set(0, 40, 0);
     k.stage.add(o);
     url = k.snapshot(o, 96);
@@ -189,6 +313,32 @@ function icon(id) {
   } catch (e) { url = null; }
   icons.set(id, url);
   return url;
+}
+
+function chip(id, name, swatch, make, onTap) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'tchip';
+  b.dataset.top = id;
+  const sw = document.createElement('span');
+  sw.className = 'sw';
+  sw.style.background = swatch;
+  const url = make ? icon(id, make) : null;
+  if (url) { const img = new Image(); img.alt = ''; img.src = url; sw.append(img); }
+  b.append(sw, document.createTextNode(name));
+  b.addEventListener('click', () => { motion.request(); onTap(); });
+  return b;
+}
+
+function choices(items, pick) {
+  const chips = items.map((x) => chip(`c-${x.id}`, x.name, x.swatch || '#ddd', x.make, () => {
+    for (const c of $('tray').querySelectorAll('.tchip')) c.classList.toggle('on', c.dataset.top === `c-${x.id}`);
+    pick(x.id);
+  }));
+  k.snapshotDone();
+  $('tray').replaceChildren(...chips);
+  $('tray').scrollLeft = 0;
+  $('tops').hidden = false;
 }
 
 function tray() {
@@ -241,12 +391,13 @@ function topHint(t) {
   $('undoTop') && ($('undoTop').hidden = !n);
   if (mode !== 'ready') return;
   if (t) return card({ title: dish.ready, hint: t });
-  if (!pick) return card({ title: dish.ready, hint: 'Add some toppings, or have some now' });
+  // How it turned out stays on the card until a topping is picked.
+  if (!pick) return card({ title: dish.ready, hint: flaws.length || grades.length ? `${verdict()}. Add toppings if you like` : 'Add some toppings, or have some now' });
   const name = TOPPINGS[pick].name.toLowerCase();
   card({ title: dish.ready, hint: `Tap or drag over the food to add ${name}${motion.live ? ', or shake' : ''}` });
 }
 
-$('skipBtn').addEventListener('click', () => { if (mode === 'cook' && cur && cur.skip) cur.skip(d, ui); });
+$('skipBtn').addEventListener('click', () => { if (mode === 'cook' && !heat && cur && cur.skip) cur.skip(d, ui); });
 
 // ---------- Eating ----------
 function eat() {

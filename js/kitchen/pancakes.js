@@ -1,9 +1,12 @@
-// Pancakes: whisk the batter, pour three onto a hot pan, flip them when they bubble, stack them on
-// a plate, add butter and maple syrup, top with berries. Eaten wedge by wedge with a knife and fork.
+// Pancakes: put in as much flour, milk and egg as you like and whisk it, pour three pancakes as big
+// as you like, cook and flip them in real time, take them off onto a plate, pour on as much syrup as
+// you like and pile on toppings. Runny batter spreads thin, thick batter is lumpy, too much in the
+// pan stays raw in the middle, an early flip tears and a late one burns. Eaten wedge by wedge.
 import * as THREE from 'three';
 import { ease } from './scene.js';
 import * as M from './models.js';
 import * as PM from './pancakes-models.js';
+import { TOPPINGS } from './extras.js';
 
 const { R, H, S } = PM;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -25,7 +28,15 @@ const SERVE = V(0, 0, 0.15);
 const SERVE_S = 1.4;
 const BASE = 0.075;                    // plate floor, in stack units
 const STEP = 0.14;                     // one pancake in the stack
-const TOPY = BASE + STEP * 2 + H;      // top of the stack
+const TOPY = BASE + STEP * 2 + H;      // top of a nicely made stack
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+// Batter: what each tap adds, and the band that works (flour and milk in scoops, eggs 0.3 each).
+const ADD = { flour: 0.15, milk: 0.15, egg: 0.3 };
+const IDEAL = { flour: [0.45, 0.75], milk: [0.45, 0.75], egg: [0.28, 0.62] };
+const POUR = [0.45, 0.75];             // one pancake's worth of batter
+const SYRUP = [0.35, 0.8];
+const TOPS = [0.24, 0.8];              // toppings, 0.08 a piece
+const SYRUPS = { maple: 0xA35E1C, honey: 0xE0A22A, choc: 0x4A2414 };
 const JUG = V(1.8, 0, -1.0);
 const BUTTER = V(-1.75, 0, 1.6);
 const BERRIES = V(-1.8, 0, -0.95);
@@ -87,10 +98,12 @@ function showCuts(d, wg) {
 // Syrup on top (six sectors), drips down the side, and a pool on the plate.
 function buildSyrup(d) {
   const m = M.mat(PM.P.syrup, { roughness: 0.1 });
+  const topY = d.topY, topR = d.topR;
+  d.syrupMat = m;
   d.syrup = new THREE.Group();
-  d.syrup.position.y = TOPY + 0.004;
+  d.syrup.position.y = topY + 0.004;
   for (let w = 0; w < 6; w++) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.74, R * 0.74, 0.022, 12, 1, false, w * S, S), m);
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(topR * 0.74, topR * 0.74, 0.022, 12, 1, false, w * S, S), m);
     s.position.y = 0.012;
     s.userData.phiC = (w + 0.5) * S;
     s.castShadow = true;
@@ -99,13 +112,15 @@ function buildSyrup(d) {
   d.syrup.scale.set(0.05, 1, 0.05);
   d.stack.add(d.syrup);
   d.drips = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + 0.3;
-    const len = 0.08 + (i % 3) * 0.07;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.3;
+    // Runs down the side of the top pancake (it would only poke out of a wider one below).
+    const len = Math.min(d.topLayer || STEP, 0.08 + (i % 3) * 0.07);
     const g = new THREE.Group();
-    g.position.set(Math.sin(a) * (R - 0.004), TOPY - 0.045, Math.cos(a) * (R - 0.004));
+    g.position.set(Math.sin(a) * (topR - 0.004), topY - 0.045, Math.cos(a) * (topR - 0.004));
     g.rotation.y = a;
-    g.userData = { byPos: true, phiC: a, at: 0.35 + (i % 4) * 0.1 };
+    // Six drips for a good pour; the other six only run once it floods.
+    g.userData = { byPos: true, phiC: a, at: i % 2 === 0 ? 0.35 + (i % 4) * 0.05 : 1.05 + (i % 5) * 0.08 };
     // A run of syrup down the side, flat against it, with a drop at the end.
     const c = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, len, 4, 10), m);
     c.position.y = -len / 2;
@@ -127,16 +142,20 @@ function buildSyrup(d) {
   d.stack.add(d.puddle);
 }
 
+// t is how much syrup went on: 1 is a good pour; past that it floods the plate.
 function setSyrup(d, t) {
   const s = 0.05 + 0.95 * Math.min(1, t * 1.6);
-  d.syrup.scale.set(s, 1, s);
+  const deep = 1 + Math.max(0, t - 1) * 2.5;
+  d.syrup.scale.set(s, Math.min(4, deep), s);
   for (const g of d.drips) {
     const u = THREE.MathUtils.clamp((t - g.userData.at) / 0.35, 0, 1);
     g.scale.set(1, Math.max(0.001, u), 1);
   }
   const p = THREE.MathUtils.clamp((t - 0.6) / 0.4, 0, 1);
+  const flood = Math.max(0, t - 1);
   d.puddle.visible = p > 0;
-  d.puddle.scale.set(0.88 + 0.12 * p, 1, 0.88 + 0.12 * p);
+  const ps = Math.min(1.58, 0.88 + 0.12 * p + flood * 0.9);
+  d.puddle.scale.set(ps, 1 + flood * 2, ps);
 }
 
 function meltButter(d, t) {
@@ -146,7 +165,7 @@ function meltButter(d, t) {
 
 function placeBerry(d, w, berry) {
   const phi = (w + 0.5) * S;
-  berry.position.set(Math.sin(phi) * 0.36, TOPY + 0.03, Math.cos(phi) * 0.36);
+  berry.position.set(Math.sin(phi) * 0.36, d.topY + 0.03, Math.cos(phi) * 0.36);
   berry.rotation.y = w * 1.3;
   berry.userData.byPos = true;
   berry.userData.phiC = phi;
@@ -167,6 +186,32 @@ function setTable(d) {
   d.fork = PM.fork();
   d.fork.position.set(-1.98, 0, 0.2);
   d.k.stage.add(d.knife, d.fork);
+}
+
+// The pan hisses, and smokes once the pancakes go past done.
+function sizzle(d, dt, level) {
+  for (const pk of d.pks) {
+    if (pk.parent !== d.panG || !pk.visible || Math.random() > dt * 2.2) continue;
+    const w = pk.getWorldPosition(V(0, 0, 0));
+    d.k.puff(V(w.x, 0.3, w.z), 0.7, 0.45);
+  }
+}
+
+// Up, over and back down on its other side.
+async function flip(d, pk) {
+  const { k } = d, u = pk.userData;
+  u.flipped = true;
+  PM.relink(pk);
+  const home = pk.position.clone();
+  k.fly(pk, home, 720, 1.1);
+  await k.tween(720, (e) => {
+    u.body.rotation.x = -Math.PI * e;
+    if (e > 0.5) u.bubbles.visible = false;
+  });
+  const w = pk.getWorldPosition(V(0, 0, 0));
+  for (let i = 0; i < 4; i++) k.puff(V(w.x, 0.3, w.z), 0.8, 0.55);
+  const s = pk.scale.clone();
+  await k.tween(260, (e) => pk.scale.set(s.x * (1 + 0.08 * Math.sin(Math.PI * e)), s.y * (1 - 0.25 * Math.sin(Math.PI * e)), s.z * (1 + 0.08 * Math.sin(Math.PI * e))));
 }
 
 export const pancakes = {
@@ -195,16 +240,58 @@ export const pancakes = {
 
   steps: [
     {
-      title: 'Whisk the batter',
-      hint: 'Stir in circles',
-      start(d) {
+      title: 'Make the batter',
+      hint: 'Add flour, milk and eggs, then stir in circles',
+      start(d, ui) {
+        d.amt = { flour: 0, milk: 0, egg: 0, berry: 0, choc: 0 };
         d.stir = 0;
+        d.mixed = false;
         this.lastAngle = null;
+        this.meter = null;
+        this.label = null;
         d.whisk = PM.whisk();
         d.whisk.scale.setScalar(0.001);
         d.k.stage.add(d.whisk);
         this.placeWhisk(d, -Math.PI / 4);
         pop(d.k, d.whisk, 1.2, 450);
+        this.apply(d, ui);
+        ui.choices([
+          { id: 'flour', name: 'Flour', swatch: '#F4EEE2' },
+          { id: 'milk', name: 'Milk', swatch: '#FFFFFF' },
+          { id: 'egg', name: 'Egg', swatch: '#F3AE2A' },
+          { id: 'berry', name: 'Blueberries', swatch: '#3A3D74', make: (s) => TOPPINGS.blueberry.make(s) },
+          { id: 'choc', name: 'Choc chips', swatch: '#4A2A18', make: (s) => TOPPINGS.choc.make(s) }
+        ], (id) => this.add(d, id, ui));
+      },
+      // Each tap puts a scoop, a splash, an egg or a handful in. New things need stirring in again.
+      add(d, id, ui) {
+        if (d.mixed) return;
+        const a = d.amt;
+        if (ADD[id]) {
+          a[id] += ADD[id];
+          this.show(d, id, ui);
+        } else {
+          a[id]++;
+          const { mixins } = d.mix.userData;
+          for (let i = 0; i < 3 && mixins.children.length < 60; i++) {
+            const m = PM.mixin(id);
+            mixins.add(m);
+            pop(d.k, m, m.scale.x, 300);
+          }
+        }
+        if (id === 'egg') {
+          const y = d.mix.userData.yolks[Math.min(5, Math.round(a.egg / ADD.egg) - 1)];
+          if (y) y.visible = true;
+        }
+        d.stir = Math.max(0, d.stir - 0.3);
+        const p = BOWL.clone().add(V(0, 0.9, 0));
+        d.k.puff(p, 0.6, 0.35, id === 'flour' ? 0xFFFFFF : 0xFFF8EC);
+        this.apply(d, ui);
+      },
+      show(d, id, ui) {
+        const names = { flour: 'Flour', milk: 'Milk', egg: 'Eggs' };
+        if (this.label !== id) { this.meter = ui.amount({ label: names[id], ideal: IDEAL[id] }); this.label = id; }
+        this.meter.set(d.amt[id]);
       },
       placeWhisk(d, a) {
         const r = 0.55;
@@ -212,24 +299,57 @@ export const pancakes = {
         d.whisk.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32);
       },
       angleAt(d, e) { const p = d.k.point(e, 0.6); return Math.atan2(p.z - BOWL.z, p.x - BOWL.x); },
+      // How thick the batter is: flour over milk. About 1 is right.
+      ratio(d) { return d.amt.milk > 0 ? d.amt.flour / d.amt.milk : (d.amt.flour > 0 ? 9 : 1); },
       apply(d, ui) {
-        const t = Math.min(1, d.stir);
+        const t = Math.min(1, d.stir), a = d.amt;
         ui.progress(t);
-        const { pool, flour, yolks, lumps } = d.mix.userData;
-        pool.material.color.setHex(PM.P.milk).lerp(new THREE.Color(PM.P.batter), t);
-        flour.scale.set(Math.max(0.001, 1 - t), Math.max(0.001, 0.5 * (1 - t * 1.1)), Math.max(0.001, 1 - t));
-        yolks.forEach((y) => {
+        const { pool, flour, yolks, lumps, mixins } = d.mix.userData;
+        const vol = a.flour * 0.6 + a.milk + a.egg * 0.35;
+        const y = 0.13 + 0.26 * Math.min(1.25, vol / 1.3);
+        pool.visible = vol > 0.01;
+        pool.position.y = y;
+        pool.scale.setScalar(PM.innerR(y) - 0.02);
+        // Milk turns to batter as it is stirred; thin batter stays pale, thick batter goes creamy.
+        const r = this.ratio(d);
+        const thick = clamp((r - 0.4) / 1.4);
+        const c = new THREE.Color(PM.P.milk).lerp(new THREE.Color(PM.P.batter), t * (0.35 + 0.75 * thick));
+        if (!a.milk) c.setHex(PM.P.flour);
+        pool.material.color.copy(c);
+        const fl = a.flour * (1 - t);
+        flour.scale.set(Math.max(0.001, Math.min(1.4, fl * 1.6)), Math.max(0.001, Math.min(0.8, fl * 0.9)), Math.max(0.001, Math.min(1.4, fl * 1.6)));
+        flour.position.y = y;
+        yolks.forEach((k) => {
+          if (!k.visible) return;
           const s = Math.max(0.001, 1 - t * 1.6);
-          y.scale.set(s, 0.6 * s, s);
-          y.position.copy(y.userData.home).multiplyScalar(1 - t * 0.5);
+          k.scale.set(s, 0.6 * s, s);
+          k.position.set(k.userData.home.x * (1 - t * 0.5), y, k.userData.home.z * (1 - t * 0.5));
         });
-        lumps.children.forEach((m, i) => m.scale.setScalar(Math.max(0.001, m.userData.s * (1 - t * 1.3 + (i % 6) * 0.03))));
-        setLevel(d, -0.05 + 0.05 * t);
-        if (t >= 1 && !d.mixed) { d.mixed = true; ui.next(); }
+        // Lumps of flour: they stir out of good batter, but too much flour leaves them in.
+        const stay = r > 1.7 ? clamp((r - 1.7) / 1.2, 0.35, 0.9) : 0;
+        lumps.children.forEach((m, i) => {
+          const s = a.flour ? Math.max(stay, 1 - t * 1.3 + (i % 6) * 0.03) : 0;
+          m.scale.setScalar(Math.max(0.001, m.userData.s * Math.min(1, s)));
+          m.position.y = y + 0.01;
+        });
+        mixins.position.y = y + 0.01;
+        if (t >= 1 && !d.mixed) this.finish(d, ui);
+      },
+      // What the batter turned out like, for the pancakes later.
+      finish(d, ui) {
+        d.mixed = true;
+        const r = this.ratio(d), a = d.amt;
+        d.batter = r < 0.58 ? 'runny' : r > 1.7 ? 'thick' : 'ok';
+        if (d.batter === 'runny') ui.flaw('Runny batter: thin, flat pancakes');
+        if (d.batter === 'thick') ui.flaw('Thick batter: lumpy pancakes');
+        if (a.egg < IDEAL.egg[0]) ui.flaw('No egg: crumbly pancakes');
+        else if (a.egg > IDEAL.egg[1]) ui.flaw('Lots of egg: a bit rubbery');
+        ui.choicesDone();
+        ui.next();
       },
       down(d, e) { this.lastAngle = this.angleAt(d, e); },
       move(d, e, ui) {
-        if (this.lastAngle == null) return;
+        if (this.lastAngle == null || d.mixed) return;
         const a = this.angleAt(d, e);
         let da = a - this.lastAngle;
         if (da > Math.PI) da -= Math.PI * 2;
@@ -237,16 +357,28 @@ export const pancakes = {
         this.lastAngle = a;
         d.whiskA = a;
         this.placeWhisk(d, a);
+        if (!d.amt.flour || !d.amt.milk) { ui.hint('Add some flour and milk first'); return; }
         d.mix.userData.pool.rotation.z -= da;
         d.mix.userData.lumps.rotation.y -= da;
+        d.mix.userData.mixins.rotation.y -= da;
         d.stir += Math.abs(da) / (Math.PI * 2 * 2.5);
         this.apply(d, ui);
       },
       up() { this.lastAngle = null; },
+      // The right amounts go in (keeping any berries or chips), then it is whisked smooth.
       async skip(d, ui) {
+        if (d.mixed) return;
+        for (const id of ['flour', 'milk', 'egg']) {
+          const want = { flour: 0.6, milk: 0.6, egg: 0.6 }[id];
+          while (d.amt[id] + 1e-6 < want) { this.add(d, id, ui); await wait(90); }
+        }
+        if (d.amt.flour > 0.75) d.amt.flour = 0.6;
+        if (d.amt.milk > 0.75) d.amt.milk = 0.6;
+        if (d.amt.egg > 0.62) d.amt.egg = 0.6;
         const from = d.stir;
         let a = d.whiskA ?? -Math.PI / 4;
         await d.k.tween(1100, (e) => {
+          if (d.mixed) return;
           d.stir = from + (1 - from) * e;
           a += 0.16;
           this.placeWhisk(d, a);
@@ -258,16 +390,18 @@ export const pancakes = {
     },
     {
       title: 'Pour the batter',
-      hint: 'Press and hold to pour',
-      hintTilt: 'Tip the phone to pour, or press and hold',
+      hint: 'Hold to pour, let go to stop. Three pancakes',
+      hintTilt: 'Tip the phone to pour, or hold. Three pancakes',
       async start(d, ui) {
         const { k } = d;
         this.held = false;
         this.tipped = 0;
+        this.auto = false;
         this.m = 0;
         this.done = false;
+        this.was = false;
         d.cur = 0;
-        d.used = 0;
+        this.level0 = d.mix.userData.pool.position.y;
         k.fly(d.whisk, V(4.6, 0.4, -0.5), 550, 0.8).then(() => { d.whisk.visible = false; });
         // The bowl shrinks and steps aside; the pan arrives.
         const p0 = d.pivot.position.clone();
@@ -286,71 +420,90 @@ export const pancakes = {
         d.panG.add(d.pan);
         d.panG.scale.setScalar(0.001);
         k.stage.add(d.panG);
+        const a = d.amt;
+        const bits = d.batter === 'thick' ? 10 : 0;
         for (let i = 0; i < 3; i++) {
           const pk = PM.pancake();
           pk.position.set(SPOTS[i].x, 0.062, SPOTS[i].z);
           pk.visible = false;
+          // What went in the bowl ends up in every pancake.
+          if (a.berry) PM.addBits(pk, 'berry', Math.min(14, a.berry * 2));
+          if (a.choc) PM.addBits(pk, 'choc', Math.min(18, a.choc * 3));
+          if (bits) PM.addBits(pk, 'lump', bits);
+          if (a.egg > IDEAL.egg[1]) pk.userData.mats.bot.emissive.setHex(0x2A1800);
           d.panG.add(pk);
           d.pks.push(pk);
         }
-        d.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1, 10), M.mat(PM.P.batter, { roughness: 0.3 }));
+        d.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 1, 10), M.mat(d.batter === 'runny' ? 0xF4E8C8 : PM.P.batter, { roughness: 0.3 }));
         d.stream.visible = false;
         k.stage.add(d.stream);
-        k.tickers.add(d.cookTick = (dt) => this.cookTick(d, dt));
         await pop(k, d.panG, 1, 550);
+        this.meter = ui.amount({ label: 'Pancake 1', ideal: POUR });
         k.tickers.add(this.tick = (dt) => this.pourTick(d, ui, dt));
       },
-      // The pan cooks whatever is on it, and sizzles a little.
-      cookTick(d, dt) {
-        for (const pk of d.pks) {
-          const u = pk.userData;
-          if (!u.fill || u.stacked) continue;
-          if (!u.flipped) u.cook = Math.min(1, u.cook + dt / 2.6);
-          else u.cook2 = Math.min(1, u.cook2 + dt / 1.6);
-          PM.cookPancake(pk);
-          if (pk.parent === d.panG && Math.random() < dt * 2.2) {
-            const w = pk.getWorldPosition(V(0, 0, 0));
-            d.k.puff(V(w.x, 0.3, w.z), 0.7, 0.45);
-          }
-        }
+      // A pancake's size follows the batter poured and how runny it is.
+      size(d, pk) {
+        const u = pk.userData, f = u.fill;
+        let rf = Math.max(0.25, Math.sqrt(f / 0.6)), hf = 0.55 + 0.45 * Math.min(1, f / 0.6);
+        if (f > POUR[1]) hf *= 1 + (f - POUR[1]) * 1.4;
+        if (d.batter === 'runny') { rf *= 1.22; hf *= 0.6; }
+        if (d.batter === 'thick') { rf *= 0.86; hf *= 1.3; }
+        u.rf = rf; u.hf = hf;
+        pk.scale.set(rf, hf, rf);
       },
       pourTick(d, ui, dt) {
-        const on = this.held || this.tipped > 0.35;
-        const target = on && d.cur < 3 ? 1 : 0;
-        this.m += (target - this.m) * Math.min(1, dt * 7);
-        const i = Math.min(d.cur, 2);
-        const at = spotWorld(i).add(V(0.12, 0.8, 0.02));
+        const pk = d.pks[Math.min(d.cur, 2)], u = pk.userData;
+        const on = (this.held || this.tipped > 0.35 || (this.auto && u.fill < 0.6)) && d.cur < 3;
+        this.m += ((on ? 1 : 0) - this.m) * Math.min(1, dt * 7);
+        const at = spotWorld(Math.min(d.cur, 2)).add(V(0.12, 0.8, 0.02));
         const m = this.m;
         d.pivot.position.lerpVectors(d.restPivot, at, m);
         d.pivot.position.y += Math.sin(Math.PI * m) * 0.25;
         d.pivot.rotation.z = m * 1.15;
-        const pouring = on && m > 0.85 && d.cur < 3;
+        const pouring = on && m > 0.85;
         d.stream.visible = pouring;
         if (pouring) {
-          const pk = d.pks[d.cur], u = pk.userData;
           pk.visible = true;
-          u.fill = Math.min(1, u.fill + dt / 1.05);
-          const f = u.fill;
-          pk.scale.set(0.2 + 0.8 * f, 0.45 + 0.55 * f, 0.2 + 0.8 * f);
-          d.used = Math.min(1, (d.cur + f) / 3);
-          setLevel(d, d.used);
-          ui.progress(d.used);
-          // Stream from the bowl's lip down to the middle of the puddle.
+          u.fill += dt * 0.55;
+          this.size(d, pk);
+          this.meter.set(u.fill);
+          ui.progress((d.cur + Math.min(1, u.fill / 0.6)) / 3);
+          // The bowl empties as it pours (what is left never quite runs out).
+          const { pool } = d.mix.userData, used = 1 - Math.exp(-(d.cur * 0.6 + u.fill) / 1.4);
+          pool.position.y = this.level0 - (this.level0 - 0.15) * used;
+          pool.scale.setScalar(PM.innerR(pool.position.y) - 0.02);
+          d.mix.userData.mixins.position.y = pool.position.y + 0.01;
+          d.mix.userData.lumps.position.y = pool.position.y - this.level0;
           const lip = d.pivot.position.clone();
-          const to = spotWorld(d.cur).add(V(0, 0.08 + H * f, 0));
+          const to = spotWorld(d.cur).add(V(0, 0.08 + H * u.hf, 0));
           const dir = to.clone().sub(lip);
           d.stream.position.copy(lip).addScaledVector(dir, 0.5);
           d.stream.scale.set(1, dir.length(), 1);
           d.stream.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
-          if (f >= 1) {
+          this.was = true;
+        }
+        // Letting go finishes this pancake; the next press pours the next one.
+        if (!on && this.was && d.cur < 3) {
+          this.was = false;
+          if (u.fill > 0.05) {
+            d.k.puff(spotWorld(d.cur).setY(0.3), 0.6, 0.6);
             d.cur++;
-            d.k.puff(V(to.x, 0.3, to.z), 0.6, 0.6);
+            if (d.cur < 3) {
+              this.meter = ui.amount({ label: `Pancake ${d.cur + 1}`, ideal: POUR });
+              ui.hint(`Pancake ${d.cur + 1} of 3`);
+            }
           }
         }
         if (d.cur >= 3 && !this.done && this.m < 0.05) {
           this.done = true;
           d.pivot.rotation.z = 0;
+          d.stream.visible = false;
           d.k.tickers.delete(this.tick);
+          if (d.pks.some((p) => p.userData.fill > POUR[1])) {
+            ui.flaw('Too much batter: raw in the middle');
+            d.pks.forEach((p) => { p.userData.blob = p.userData.fill > POUR[1]; });
+          }
+          if (d.pks.some((p) => p.userData.fill < POUR[0])) ui.flaw('Not much batter: tiny pancakes');
           ui.next();
         }
       },
@@ -358,154 +511,117 @@ export const pancakes = {
       up() { this.held = false; },
       // Tipping the phone any way tips the bowl.
       tilt(d, t) { this.tipped = Math.hypot(t.x, t.y); },
-      async skip() { this.held = true; },
-      end() { this.held = false; this.tipped = 0; }
+      async skip() { this.held = false; this.auto = true; },
+      end() { this.held = false; this.tipped = 0; this.auto = false; }
     },
     {
-      title: 'Flip them',
-      hint: 'Wait for bubbles, then flick up',
+      title: 'Cook, then flip',
+      hint: 'Wait for bubbles, then flick up to flip',
+      hintTilt: 'Wait for bubbles, then flick up or shake the pan',
       start(d, ui) {
         this.swipe = null;
-        d.flips = 0;
-        this.said = false;
-        d.k.tickers.add(this.tick = () => {
-          if (!this.said && d.pks.some((p) => !p.userData.flipped && this.ready(p))) {
-            this.said = true;
-            ui.hint(ui.tilting ? 'Bubbles! Flick up, or shake the pan' : 'Bubbles! Flick up on each pancake');
-          }
+        this.flipping = false;
+        const h = d.heat1 = ui.heat({
+          food: 'underside', ruinTitle: 'The pancakes are burnt', kind: 'burn', ruin: 'burnt', cookS: 5, goodS: 3.5, overS: 2.5, objects: d.pks, action: 'Flip them',
+          // Only the side on the pan darkens.
+          look: (t) => d.pks.forEach((pk) => { PM.relink(pk); pk.userData.burn1 = t; pk.userData.char = clamp((t - 0.6) / 0.4) * 0.9; PM.cookPancake(pk); })
         });
-      },
-      ready(pk) { return pk.userData.cook >= 0.58; },
-      async flip(d, pk, ui) {
-        const { k } = d, u = pk.userData;
-        u.flipped = true;
-        const home = pk.position.clone();
-        k.fly(pk, home, 720, 1.1);
-        await k.tween(720, (e) => {
-          u.body.rotation.x = -Math.PI * e;
-          if (e > 0.5) u.bubbles.visible = false;
+        d.k.tickers.add(this.tick = (dt) => {
+          if (h.level < 1) for (const pk of d.pks) { pk.userData.cook = h.level; PM.cookPancake(pk); }
+          sizzle(d, dt, h.level);
         });
-        const w = pk.getWorldPosition(V(0, 0, 0));
-        for (let i = 0; i < 4; i++) k.puff(V(w.x, 0.3, w.z), 0.8, 0.55);
-        await k.tween(260, (e) => pk.scale.set(1 + 0.08 * Math.sin(Math.PI * e), 1 - 0.25 * Math.sin(Math.PI * e), 1 + 0.08 * Math.sin(Math.PI * e)));
-        d.flips++;
-        ui.progress(d.flips / 3);
-        if (d.flips === 3 && !d.flippedAll) { d.flippedAll = true; ui.next(); }
+        h.done.then((how) => { if (how === 'over') ui.flaw('Cooked a bit long: dark and crisp'); this.flipAll(d, ui); });
       },
-      tryFlip(d, p, ui) {
-        const left = d.pks.filter((x) => !x.userData.flipped);
-        if (!left.length) return;
-        const near = (list) => list.reduce((a, b) => (flat(b.getWorldPosition(V(0, 0, 0)), p) < flat(a.getWorldPosition(V(0, 0, 0)), p) ? b : a));
-        const ready = left.filter((x) => this.ready(x));
-        const best = near(left);
-        if (this.ready(best)) return this.flip(d, best, ui);
-        if (ready.length && flat(near(ready).getWorldPosition(V(0, 0, 0)), p) < 1.2) return this.flip(d, near(ready), ui);
-        ui.hint('Wait for the bubbles');
+      async flipAll(d, ui) {
+        if (this.flipping) return;
+        this.flipping = true;
+        d.k.tickers.delete(this.tick);
+        await Promise.all(d.pks.map(async (pk, i) => { await wait(i * 180); await flip(d, pk); }));
+        ui.next();
       },
-      down(d, e) { this.swipe = { x: e.clientX, y: e.clientY, p: d.k.point(e, 0.1) }; },
-      // A long slow swipe up flips too; a short quick one arrives as a flick just after up().
+      // Too soon and the soft batter tears; nearly set, it just is not ready yet.
+      tryFlip(d, ui) {
+        const h = d.heat1;
+        if (this.flipping || !h || h.state === 'off' || h.state === 'ruined') return;
+        if (h.level < 0.7) {
+          h.stop();
+          ui.flaw('Flipped too soon: torn pancakes');
+          ui.hint('Too soon. They tore');
+          d.pks.forEach((pk) => PM.tear(pk));
+          this.flipAll(d, ui);
+        } else h.takeOff();
+      },
+      down(d, e) { this.swipe = { x: e.clientX, y: e.clientY }; },
       up(d, e, ui) {
         const s = this.swipe;
         this.swipe = null;
-        if (!s) return;
-        if (s.y - e.clientY > 60) return this.tryFlip(d, s.p, ui);
-        this.last = s;
-        setTimeout(() => {
-          if (this.last !== s) return;
-          this.last = null;
-          ui.hint(this.said ? 'Flick up to flip it' : 'Wait for bubbles, then flick up');
-        }, 0);
+        if (s && s.y - e.clientY > 60) this.tryFlip(d, ui);
       },
-      flick(d, v, ui) {
-        const s = this.last;
-        this.last = null;
-        if (s && v.vy < 0 && -v.vy > Math.abs(v.vx)) this.tryFlip(d, s.p, ui);
-      },
-      // Shaking the phone tosses the pan: the readiest pancake flips.
+      flick(d, v, ui) { if (v.vy < 0 && -v.vy > Math.abs(v.vx)) this.tryFlip(d, ui); },
       shake(d, strength, ui) {
-        const left = d.pks.filter((x) => !x.userData.flipped && !x.userData.flipping);
-        if (!left.length) return;
         const p0 = d.panG.position.clone();
         d.k.tween(260, (e) => { d.panG.position.set(p0.x, p0.y + Math.sin(Math.PI * e) * 0.12, p0.z - Math.sin(Math.PI * e) * 0.15); }).then(() => d.panG.position.copy(p0));
-        const best = left.reduce((a, b) => (b.userData.cook > a.userData.cook ? b : a));
-        if (this.ready(best)) this.flip(d, best, ui);
-        else ui.hint('Wait for the bubbles');
-      },
-      async skip(d, ui) {
-        for (const pk of d.pks.filter((x) => !x.userData.flipped)) {
-          const u = pk.userData;
-          if (u.cook < 0.6) { const c0 = u.cook; await d.k.tween(350, (e) => { u.cook = c0 + (0.6 - c0) * e; }); }
-          this.flip(d, pk, ui);
-          await wait(260);
-        }
+        this.tryFlip(d, ui);
       },
       end(d) { d.k.tickers.delete(this.tick); }
     },
     {
-      title: 'Stack them',
-      hint: 'Tap or drag each pancake to the plate',
-      async start(d) {
+      title: 'Cook the other side',
+      hint: 'Tap the pan to take them off when golden',
+      async start(d, ui) {
         const { k } = d;
-        this.drag = null;
-        this.ok = false;
+        this.off = false;
         k.fly(d.pivot, V(5, 0.4, 2.2), 600, 0.4).then(() => { d.pivot.visible = false; });
         const p0 = d.panG.position.clone();
         k.tween(600, (e) => d.panG.position.lerpVectors(p0, PAN_BACK, e));
         Object.assign(d, newServe(k));
         d.serve.position.copy(PLATE);
         d.serve.scale.setScalar(0.001);
-        await pop(k, d.serve, 1, 520);
-        this.ok = true;
+        pop(k, d.serve, 1, 520);
+        const h = d.heat2 = ui.heat({
+          food: 'other side', ruinTitle: 'The pancakes are burnt', kind: 'burn', ruin: 'burnt', cookS: 4, goodS: 3.5, overS: 2.5, objects: d.pks, action: 'Take them off',
+          look: (t) => d.pks.forEach((pk) => { PM.relink(pk); pk.userData.burn2 = t; pk.userData.char = clamp((t - 0.6) / 0.4) * 0.9; PM.cookPancake(pk); })
+        });
+        k.tickers.add(this.tick = (dt) => {
+          if (h.level < 1) for (const pk of d.pks) { pk.userData.cook2 = h.level; PM.cookPancake(pk); }
+          sizzle(d, dt, h.level);
+        });
+        h.done.then((how) => { if (how === 'over') ui.flaw('Cooked a bit long: dark and crisp'); this.stack(d, ui); });
       },
-      async place(d, pk, ui) {
-        const { k } = d, u = pk.userData;
-        u.stacked = true;
-        const i = d.stacked++;
-        k.stage.attach(pk);
-        pk.scale.setScalar(1);
-        await k.fly(pk, PLATE.clone().add(V(0, BASE + STEP * i, 0)), 520, 0.9);
-        d.stack.attach(pk);
-        k.tween(240, (e) => pk.scale.set(1 + 0.06 * Math.sin(Math.PI * e), 1 - 0.2 * Math.sin(Math.PI * e), 1 + 0.06 * Math.sin(Math.PI * e)));
-        d.landed = (d.landed || 0) + 1;
-        ui.progress(d.landed / 3);
-        if (d.landed === 3 && !d.stackedAll) { d.stackedAll = true; ui.next(); }
-      },
-      down(d, e) {
-        const left = d.pks.filter((x) => !x.userData.stacked);
-        if (!left.length || !this.ok) return;
-        let pk = d.k.pick(e, left);
-        if (!pk) {
-          const p = d.k.point(e, 0.1);
-          pk = left.reduce((a, b) => (flat(b.getWorldPosition(V(0, 0, 0)), p) < flat(a.getWorldPosition(V(0, 0, 0)), p) ? b : a));
+      // Onto the plate, one on top of the other.
+      async stack(d, ui) {
+        if (this.off) return;
+        this.off = true;
+        const { k } = d;
+        k.tickers.delete(this.tick);
+        let y = BASE;
+        for (const pk of d.pks) {
+          const u = pk.userData;
+          PM.relink(pk);
+          u.stacked = true;
+          u.at = y;
+          y += STEP * u.hf;
         }
-        this.drag = { pk, x: e.clientX, y: e.clientY, moved: false };
-      },
-      move(d, e) {
-        const g = this.drag;
-        if (!g) return;
-        if (!g.moved && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) {
-          g.moved = true;
-          d.k.stage.attach(g.pk);
-          g.home = g.pk.position.clone();
+        const last = d.pks[2].userData;
+        d.topY = last.at + H * last.hf;
+        d.topLayer = H * last.hf * 0.85;
+        d.topR = R * last.rf;
+        for (const pk of d.pks) {
+          const u = pk.userData;
+          k.stage.attach(pk);
+          await k.fly(pk, PLATE.clone().add(V(0, u.at, 0)), 480, 0.9);
+          d.stack.attach(pk);
+          // A pancake poured too thick shows its wet middle once it is off the heat.
+          if (u.blob) PM.showRaw(pk);
+          const s = pk.scale.clone();
+          k.tween(240, (e) => pk.scale.set(s.x * (1 + 0.06 * Math.sin(Math.PI * e)), s.y * (1 - 0.2 * Math.sin(Math.PI * e)), s.z * (1 + 0.06 * Math.sin(Math.PI * e))));
+          ui.progress(1);
         }
-        if (!g.moved) return;
-        const p = d.k.point(e, 0.4);
-        g.pk.position.set(p.x, 0.4, p.z);
+        ui.next();
       },
-      up(d, e, ui) {
-        const g = this.drag;
-        this.drag = null;
-        if (!g) return;
-        if (!g.moved || flat(g.pk.position, PLATE) < 1.4) this.place(d, g.pk, ui);
-        else d.k.fly(g.pk, g.home, 350, 0.3).then(() => d.panG.attach(g.pk));
-      },
-      async skip(d, ui) {
-        while (!this.ok) await wait(100);
-        if (this.drag && this.drag.moved) { this.place(d, this.drag.pk, ui); await wait(200); }
-        this.drag = null;
-        for (const pk of d.pks.filter((x) => !x.userData.stacked)) { this.place(d, pk, ui); await wait(220); }
-      },
-      end(d) { d.k.tickers.delete(d.cookTick); }
+      down(d, e, ui) { if (d.heat2) d.heat2.takeOff(); },
+      flick(d, v, ui) { if (d.heat2) d.heat2.takeOff(); },
+      end(d) { d.k.tickers.delete(this.tick); }
     },
     {
       title: 'Butter and syrup',
@@ -517,8 +633,8 @@ export const pancakes = {
         this.tipped = 0;
         this.two = false;
         this.pour = 0;
+        this.auto = false;
         this.finished = false;
-        for (const pk of d.pks) PM.finishPancake(pk);
         k.fly(d.panG, V(-5.5, 0, -2.5), 650, 0.4).then(() => { d.panG.visible = false; });
         const p0 = d.serve.position.clone();
         k.tween(700, (e) => {
@@ -544,13 +660,12 @@ export const pancakes = {
       async butterOn(d, ui) {
         const { k } = d;
         this.phase = 'moving';
-        const top = d.serve.localToWorld(V(0, TOPY + 0.04, 0));
+        const top = d.serve.localToWorld(V(0, d.topY + 0.04, 0));
         k.tween(500, (e) => { d.butter.rotation.y = 0.4 + 0.8 * e; });
         await k.fly(d.butter, top, 500, 0.8);
         d.stack.attach(d.butter);
         k.tween(260, (e) => meltButter(d, 0.15 * Math.sin(Math.PI * e)));
         shrink(k, d.saucer, 350);
-        ui.progress(0.15);
         ui.hint('Twist two fingers, or tap, to open the syrup');
         this.phase = 'cap';
         this.turn = 0;
@@ -562,7 +677,6 @@ export const pancakes = {
         cap.rotation.y -= da * 1.5;
         this.turn += Math.abs(da);
         cap.position.y = 0.97 + Math.min(1, this.turn / 3) * 0.05;
-        ui.progress(0.15 + 0.1 * Math.min(1, this.turn / 3));
         if (this.turn >= 3) this.capOff(d, ui);
       },
       twoDown() { this.two = true; this.capTap = false; },
@@ -574,14 +688,25 @@ export const pancakes = {
         await d.k.tween(380, (e) => { cap.rotation.y = r0 - 6 * e; cap.position.y = y0 + 0.08 * e; });
         d.k.stage.attach(cap);
         await d.k.fly(cap, d.jug.position.clone().add(V(0.7, 0.03, 0.5)), 420, 0.5);
-        ui.progress(0.25);
-        ui.hint(ui.tilting ? 'Tip the phone to pour the syrup' : 'Press and hold to pour the syrup');
+        ui.hint(ui.tilting ? 'Pick a syrup and tip the phone to pour. Done when it looks right' : 'Pick a syrup and hold to pour. Done when it looks right');
+        this.meter = ui.amount({ label: 'Syrup', ideal: SYRUP });
+        ui.choices([
+          { id: 'maple', name: 'Maple', swatch: '#A35E1C' },
+          { id: 'honey', name: 'Honey', swatch: '#E0A22A' },
+          { id: 'choc', name: 'Chocolate', swatch: '#4A2414' },
+          { id: 'done', name: 'Done', swatch: '#A9D18E' }
+        ], (id) => {
+          if (id === 'done') return this.finish(d, ui);
+          d.syrupKind = id;
+          d.syrupMat.color.setHex(SYRUPS[id]);
+          d.stream.material.color.setHex(SYRUPS[id]);
+        });
         this.phase = 'syrup';
       },
       tilt(d, t) { this.tipped = Math.hypot(t.x, t.y); },
       pourTick(d, ui, dt) {
         const j = d.jug;
-        const on = this.held || (this.tipped || 0) > 0.35;
+        const on = this.held || (this.tipped || 0) > 0.35 || (this.auto && this.pour < 0.55);
         const target = on && this.phase === 'syrup' && !this.finished ? 1 : 0;
         j.userData.tilt = (j.userData.tilt || 0) + (target - (j.userData.tilt || 0)) * Math.min(1, dt * 7);
         const t = j.userData.tilt;
@@ -589,29 +714,36 @@ export const pancakes = {
         j.rotation.z = 2.05 * t;
         if (this.phase === 'syrup' || this.phase === 'done') d.butterMelt = Math.min(1, (d.butterMelt || 0) + dt / 9);
         if (d.butter.parent === d.stack) meltButter(d, 0.15 + 0.5 * (d.butterMelt || 0));
-        const pouring = on && t > 0.8 && this.pour < 1 && this.phase === 'syrup';
+        // Never stops by itself: pour on and it floods the plate.
+        const pouring = on && t > 0.8 && this.phase === 'syrup';
         d.stream.visible = pouring;
         if (pouring) {
-          this.pour = Math.min(1, this.pour + dt / 2.3);
-          setSyrup(d, this.pour);
-          ui.progress(0.25 + 0.75 * this.pour);
+          this.pour += dt / 3.2;
+          setSyrup(d, this.pour / 0.55);
+          this.meter.set(this.pour);
+          ui.progress(Math.min(1, this.pour / 0.55));
           const tip = j.localToWorld(V(0, 0.98, 0));
-          const to = d.serve.localToWorld(V(0, TOPY + 0.02, 0));
+          const to = d.serve.localToWorld(V(0, d.topY + 0.02, 0));
           const dir = to.clone().sub(tip);
-          d.stream.material.color.setHex(PM.P.syrup);
+          d.stream.material.color.copy(d.syrupMat.color);
           d.stream.position.copy(tip).addScaledVector(dir, 0.5);
           d.stream.scale.set(0.7, dir.length(), 0.7);
           d.stream.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
-          if (this.pour >= 1) this.finish(d, ui);
         }
+        if (this.auto && this.pour >= 0.55 && t < 0.1) this.finish(d, ui);
       },
       async finish(d, ui) {
-        if (this.finished) return;
+        if (this.finished || this.phase !== 'syrup') return;
         this.finished = true;
         this.held = false;
+        this.auto = false;
         this.phase = 'done';
         d.stream.visible = false;
-        await wait(500);
+        const v = this.meter.verdict();
+        if (v === 'much') ui.flaw('Drowned in syrup: soggy pancakes');
+        if (v === 'little') ui.flaw(this.pour < 0.05 ? 'No syrup: a bit dry' : 'Not much syrup: a bit dry');
+        ui.choicesDone();
+        await wait(400);
         await d.k.fly(d.jug, V(4.6, 0, -1.4), 500, 0.3);
         d.jug.visible = false;
         if (d.jug.userData.cap.parent !== d.jug) shrink(d.k, d.jug.userData.cap, 300);
@@ -635,72 +767,89 @@ export const pancakes = {
         if (this.phase === 'butter') await this.butterOn(d, ui);
         if (this.phase === 'cap') {
           const cap = d.jug.userData.cap;
-          await d.k.tween(500, (e) => { cap.rotation.y -= 0.25; });
+          await d.k.tween(500, () => { cap.rotation.y -= 0.25; });
           await this.capOff(d, ui);
         }
         while (this.phase === 'opening') await wait(100);
-        this.held = true;
+        if (this.pour < 0.4) this.auto = true;
+        else this.finish(d, ui);
       },
-      end(d) { this.held = false; this.tipped = 0; this.two = false; d.stream.visible = false; }
+      end(d) { this.held = false; this.tipped = 0; this.two = false; this.auto = false; d.stream.visible = false; if (this.tick) d.k.tickers.delete(this.tick); }
     },
     {
-      title: 'Top with berries',
-      hint: 'Tap the pancakes to add berries',
-      hintTilt: 'Shake the phone, or tap, to add berries',
-      async start(d) {
-        this.free = [0, 1, 2, 3, 4, 5];
+      title: 'Add toppings',
+      hint: 'Pick a topping, tap the pancakes for more. Done when it looks good',
+      async start(d, ui) {
         this.n = 0;
-        d.bowlB = PM.berryBowl();
-        d.bowlB.position.copy(BERRIES);
-        d.bowlB.scale.setScalar(0.001);
-        d.k.stage.add(d.bowlB);
-        await pop(d.k, d.bowlB, 1.1, 450);
+        this.sel = null;
+        this.finished = false;
+        this.slid = false;
+        d.tops = [];
+        this.meter = ui.amount({ label: 'Toppings', ideal: TOPS });
+        ui.choices([
+          ...['strawberry', 'blueberry', 'banana', 'choc', 'whip'].map((id) => ({ id, name: TOPPINGS[id].name, swatch: TOPPINGS[id].swatch, make: (s) => TOPPINGS[id].make(s) })),
+          { id: 'done', name: 'Done', swatch: '#A9D18E' }
+        ], (id) => {
+          if (id === 'done') return this.finish(d, ui);
+          this.sel = id;
+          this.add(d, ui);
+        });
       },
-      async add(d, w, ui) {
+      // One portion on top of the stack; past a sensible pile, new ones roll off onto the plate.
+      async add(d, ui, at) {
+        if (this.finished || !this.sel) return;
         const { k } = d;
-        this.free.splice(this.free.indexOf(w), 1);
-        const berry = w % 2 ? PM.blueberry() : PM.strawberry();
-        placeBerry(d, w, berry);
-        const local = berry.position.clone();
-        d.stack.add(berry);
-        const to = d.serve.localToWorld(local.clone());
-        k.stage.attach(berry);
-        berry.position.copy(BERRIES).add(V(0, 0.45, 0));
-        await k.fly(berry, to, 480, 0.9);
-        d.stack.attach(berry);
-        berry.position.copy(local);
-        d.berries.push(berry);
+        const piece = TOPPINGS[this.sel].make(Math.floor(Math.random() * 1000));
+        let x, z;
+        if (at) { x = at.x; z = at.z; }
+        else { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * d.topR * 0.7; x = Math.sin(a) * r; z = Math.cos(a) * r; }
+        const rr = Math.hypot(x, z), max = d.topR * 0.78;
+        if (rr > max) { x *= max / rr; z *= max / rr; }
+        const near = d.tops.filter((t) => Math.hypot(t.position.x - x, t.position.z - z) < 0.16).length;
+        let y = d.topY + 0.02 + Math.min(near, 4) * 0.05;
         this.n++;
-        ui.progress(this.n / 6);
-        if (this.n === 6 && !d.topped) {
-          d.topped = true;
-          await wait(250);
-          await k.fly(d.bowlB, V(-5, 0, -2), 500, 0.3);
-          d.bowlB.visible = false;
-          ui.next();
-        }
+        this.meter.set(this.n * 0.08);
+        const over = this.meter.verdict() === 'much';
+        piece.rotation.y = Math.random() * Math.PI * 2;
+        const local = V(x, y, z);
+        d.stack.add(piece);
+        piece.position.copy(local);
+        const to = d.serve.localToWorld(local.clone());
+        k.stage.attach(piece);
+        piece.position.copy(to).add(V(0, 1.2, 0));
+        await k.fly(piece, to, 420, 0.4);
+        d.stack.attach(piece);
+        piece.userData.byPos = true;
+        if (over) {
+          // Too much on top: it slides down the side and lands on the plate.
+          if (!this.slid) { this.slid = true; ui.flaw('Piled too high: toppings slid off'); ui.hint('Too much on top. It is sliding off'); }
+          const a = Math.atan2(x, z) + (Math.random() - 0.5) * 0.6, r = d.topR + 0.12 + Math.random() * 0.12;
+          const end = V(Math.sin(a) * r, BASE + 0.02, Math.cos(a) * r);
+          const from = piece.position.clone();
+          await k.tween(520, (e) => { piece.position.lerpVectors(from, end, e); piece.position.y += Math.sin(Math.PI * e) * 0.1; piece.rotation.z = e * 1.4; }, ease.inOut);
+        } else d.tops.push(piece);
+        piece.userData.phiC = Math.atan2(piece.position.x, piece.position.z);
+        ui.progress(Math.min(1, this.n / 6));
       },
       down(d, e, ui) {
-        if (!this.free.length) return;
-        const p = d.k.point(e, 0.7);
-        const local = d.serve.worldToLocal(p.clone());
-        let best = this.free[0], bd = Infinity;
-        for (const w of this.free) {
-          const phi = (w + 0.5) * S;
-          const dist = Math.hypot(local.x - Math.sin(phi) * 0.36, local.z - Math.cos(phi) * 0.36);
-          if (dist < bd) { bd = dist; best = w; }
-        }
-        this.add(d, best, ui);
+        if (!this.sel) return ui.hint('Pick a topping first');
+        const p = d.serve.worldToLocal(d.k.point(e, d.serve.localToWorld(V(0, d.topY, 0)).y));
+        this.add(d, ui, p);
       },
-      // Shake the phone: the bowl jiggles and a berry hops onto a free spot.
-      shake(d, strength, ui) {
-        if (!this.free.length || !d.bowlB) return;
-        const b = d.bowlB, r0 = b.rotation.z;
-        d.k.tween(240, (e) => { b.rotation.z = r0 + Math.sin(e * Math.PI * 3) * 0.12 * strength; }).then(() => { b.rotation.z = r0; });
-        this.add(d, this.free[Math.floor(Math.random() * this.free.length)], ui);
+      shake(d, strength, ui) { if (this.sel) for (let i = 0; i < 2; i++) this.add(d, ui); },
+      async finish(d, ui) {
+        if (this.finished) return;
+        this.finished = true;
+        ui.choicesDone();
+        this.meter.done();
+        await wait(700);
+        ui.next();
       },
       async skip(d, ui) {
-        for (const w of [...this.free]) { this.add(d, w, ui); await wait(150); }
+        const want = ['strawberry', 'blueberry', 'strawberry', 'blueberry', 'strawberry', 'blueberry'];
+        for (let i = this.n; i < 6 && !this.finished; i++) { this.sel = want[i]; this.add(d, ui); await wait(140); }
+        await wait(450);
+        this.finish(d, ui);
       }
     }
   ],
@@ -718,14 +867,14 @@ export const pancakes = {
 
   steam(d) {
     d.ticker = (dt) => {
-      if (Math.random() < dt * 2.5) d.k.puff(d.serve.localToWorld(V(0, TOPY + 0.1, 0)), 0.9, 0.7);
+      if (Math.random() < dt * 2.5) d.k.puff(d.serve.localToWorld(V(0, d.topY + 0.1, 0)), 0.9, 0.7);
     };
     d.k.tickers.add(d.ticker);
   },
 
   // Everything cooked and on the table at once, for someone opening a gift.
   setupServed(k) {
-    const d = { k, pks: [], berries: [] };
+    const d = { k, pks: [], berries: [], topY: TOPY, topR: R };
     Object.assign(d, newServe(k));
     d.serve.position.copy(SERVE);
     d.serve.scale.setScalar(SERVE_S);
@@ -781,7 +930,7 @@ export const pancakes = {
     const { k } = d, c = d.cloche, bow = c.userData.bow;
     await k.tween(350, (e) => bow.scale.setScalar(Math.max(0.001, 1 - e)));
     bow.visible = false;
-    for (let i = 0; i < 12; i++) k.puff(d.serve.localToWorld(V(0, TOPY, 0)), 1.6, 1.1);
+    for (let i = 0; i < 12; i++) k.puff(d.serve.localToWorld(V(0, d.topY, 0)), 1.6, 1.1);
     const p0 = c.position.clone();
     k.tween(700, (e) => { c.rotation.z = -0.5 * e; });
     await k.tween(700, (e) => { c.position.lerpVectors(p0, V(3.8, 2.4, -1.6), e); c.position.y += Math.sin(Math.PI * e) * 0.8; }, ease.inOut);
@@ -802,7 +951,7 @@ export const pancakes = {
     // Cut along both edges of the wedge.
     for (const edge of [phi - S / 2, phi + S / 2]) {
       const ed = wedgeDir(edge);
-      const above = d.serve.localToWorld(ed.clone().multiplyScalar(R * 0.55).setY(TOPY + 0.45));
+      const above = d.serve.localToWorld(ed.clone().multiplyScalar(d.topR * 0.55).setY(d.topY + 0.45));
       k.tween(220, (e) => { d.knife.rotation.y = kR + (edge - kR) * e; d.knife.rotation.x = 0; });
       await k.fly(d.knife, above, 220, 0.2);
       const low = above.clone().setY(d.serve.localToWorld(V(0, BASE + 0.1, 0)).y);
@@ -814,7 +963,7 @@ export const pancakes = {
     if (d.butter.visible && d.butter.parent) shrink(k, d.butter, 400);
     // Ease the wedge out, then onto the fork and away.
     await k.fly(wg, dir.clone().multiplyScalar(0.22), 260, 0.05);
-    const center = d.serve.localToWorld(dir.clone().multiplyScalar(0.5).setY(TOPY * 0.6));
+    const center = d.serve.localToWorld(dir.clone().multiplyScalar(0.5).setY(d.topY * 0.6));
     const forkAt = center.clone().add(V(0, 0.35, 0));
     k.tween(260, (e) => { d.fork.rotation.y = fR + (phi - fR) * e; });
     await k.fly(d.fork, forkAt, 300, 0.4);

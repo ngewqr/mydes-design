@@ -154,7 +154,7 @@ export class Kitchen {
   }
 
   // A puff of steam rising from a point.
-  puff(at, spread = 1, size = 0.9) {
+  puff(at, spread = 1, size = 0.9, color = 0xFFFFFF) {
     let p = this.puffs.find((x) => !x.visible);
     if (!p) {
       p = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.puffTex, transparent: true, depthWrite: false, opacity: 0 }));
@@ -163,6 +163,7 @@ export class Kitchen {
       this.puffs.push(p);
     }
     p.visible = true;
+    p.material.color.setHex(color);
     p.position.set(at.x + (Math.random() - 0.5) * spread, at.y, at.z + (Math.random() - 0.5) * spread);
     p.userData = { age: 0, life: 1.6 + Math.random(), size: size * (0.7 + Math.random() * 0.6), vel: new THREE.Vector3((Math.random() - 0.5) * 0.3, 1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3) };
   }

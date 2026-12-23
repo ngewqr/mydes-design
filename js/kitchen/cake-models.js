@@ -23,6 +23,14 @@ export const K = {
   mint: 0x9FD4C6,
   box: 0xFBF3E6
 };
+// Icing flavours the cook can pick, as canvas colours (base, rim, swirl) and a colour for 3D parts.
+export const ICINGS = {
+  pink: { css: '#F5B5C4', dark: '#EEA9BA', light: '#FBD7E0', hex: 0xF5B5C4 },
+  choc: { css: '#7A4429', dark: '#663620', light: '#9A6040', hex: 0x7A4429 },
+  vanilla: { css: '#FFF1D6', dark: '#F1DFBC', light: '#FFFFFF', hex: 0xFFF1D6 },
+  mint: { css: '#BFE6D3', dark: '#A8D8C2', light: '#E4F6EC', hex: 0xBFE6D3 }
+};
+export const SPONGES = { baked: 0xD99A4C, crumb: 0xF3D597, choc: 0x6B3A22, chocCrumb: 0x7A4A2E, burnt: 0x2E1A0E };
 const SPRINKLES = [0xF2C230, 0x4C9BE8, 0xFFFFFF, 0x6CC287, 0xF08A3C, 0xE8507A, 0x9C7BE0];
 const CANDLES = [0xF08AA4, 0x6FB3E8, 0xF4CB4A, 0x7ECDB0, 0xB79BE8];
 
@@ -47,37 +55,46 @@ export function canvasTexture(w, h, draw, repeat) {
 
 // ---------- Mixing ----------
 
-// Flour, eggs, butter and sugar in a heap that turns into smooth batter as you stir.
+// Soft butter in the bowl to start; the cook adds flour, sugar, eggs and cocoa, and stirring turns
+// the heap into smooth batter.
 export function batter(r = 0.78) {
   const g = new THREE.Group();
-  const mound = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 18), mat(K.flour, { roughness: 0.85 }));
-  mound.scale.set(0.95, 0.3, 0.95);
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(r, 36, 18), mat(0xF7E3A0, { roughness: 0.85 }));
+  mound.scale.set(0.5, 0.12, 0.5);
   mound.position.y = 0.2;
   g.add(mound);
   const bits = new THREE.Group();
-  const add = (m, x, z, y = 0.34) => { m.position.set(x, y, z); m.userData.home = m.position.clone(); bits.add(m); return m; };
-  // Two yolks.
-  for (const [x, z] of [[-0.22, 0.12], [0.2, -0.18]]) {
-    const yolk = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 12), mat(0xF2A93B, { roughness: 0.3 }));
-    yolk.scale.set(1, 0.6, 1);
-    add(yolk, x, z, 0.36);
-  }
   // Butter cubes.
   const cube = new THREE.BoxGeometry(0.16, 0.12, 0.16);
   for (let i = 0; i < 4; i++) {
-    const a = i * 1.7 + 0.4, d = 0.42;
-    const m = add(new THREE.Mesh(cube, mat(0xF7E3A0, { roughness: 0.5 })), Math.cos(a) * d, Math.sin(a) * d, 0.33);
+    const a = i * 1.7 + 0.4, d = 0.32;
+    const m = new THREE.Mesh(cube, mat(0xF7E3A0, { roughness: 0.5 }));
+    m.position.set(Math.cos(a) * d, 0.28, Math.sin(a) * d);
     m.rotation.y = a;
-  }
-  // Flour clumps and sugar.
-  const lump = new THREE.IcosahedronGeometry(0.09, 1);
-  for (let i = 0; i < 34; i++) {
-    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * r * 0.8;
-    const m = add(new THREE.Mesh(lump, mat(i % 3 ? K.flour : 0xFFFFFF, { roughness: 0.9 })), Math.cos(a) * d, Math.sin(a) * d, 0.3 + Math.random() * 0.06);
-    m.scale.setScalar(0.6 + Math.random() * 0.8);
+    m.userData.home = m.position.clone();
+    bits.add(m);
   }
   g.add(bits);
   g.userData = { mound, bits };
+  return shade(g);
+}
+
+// Something the cook drops in the bowl: an egg yolk, a spoon of sugar, a scoop of flour or cocoa.
+const lumpGeo = new THREE.IcosahedronGeometry(0.09, 1);
+export function addIn(kind) {
+  if (kind === 'egg') {
+    const y = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 12), mat(0xF2A93B, { roughness: 0.3 }));
+    y.scale.set(1, 0.6, 1);
+    return shade(y);
+  }
+  const col = { sugar: 0xFFFFFF, flour: K.flour, cocoa: 0x5A321C }[kind];
+  const g = new THREE.Group();
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(lumpGeo, mat(col, { roughness: kind === 'sugar' ? 0.3 : 0.9 }));
+    m.position.set((Math.random() - 0.5) * 0.25, Math.random() * 0.05, (Math.random() - 0.5) * 0.25);
+    m.scale.setScalar(0.6 + Math.random() * 0.7);
+    g.add(m);
+  }
   return shade(g);
 }
 
@@ -111,6 +128,66 @@ export function cake() {
   g.add(sponge);
   g.userData = { sponge };
   return shade(g);
+}
+
+// Reshapes the sponge's top: bump > 0 domes it, bump < 0 sinks the middle.
+export function shapeSponge(sponge, bump) {
+  const pts = [[0, 0], [R, 0], [R, H - 0.07]];
+  for (let i = 0; i <= 8; i++) {
+    const r = (R - 0.07) * (1 - i / 8);
+    pts.push([r, H + bump * (1 - (r / R) ** 2)]);
+  }
+  sponge.geometry.dispose();
+  sponge.geometry = lathe(pts);
+}
+
+// Batter that rose over the rim of the tin: a puffy ring round the top edge.
+export function spill() {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(R + 0.04, 0.1, 12, 64), mat(K.batter, { roughness: 0.75 }));
+  m.rotation.x = Math.PI / 2;
+  m.scale.setScalar(0.001);
+  return shade(m);
+}
+
+// A jagged crack across the top of a sponge that rose too fast.
+export function crack(len = 1.5) {
+  const pts = [];
+  for (let i = 0; i <= 10; i++) pts.push(new THREE.Vector3(-len / 2 + (len * i) / 10, 0, (i % 2 ? 1 : -1) * (0.03 + Math.random() * 0.04)));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.028, 6), mat(0x5A3418, { roughness: 0.9 }));
+  m.scale.y = 0.4;
+  return shade(m, false);
+}
+
+// Icing running down the side of the cake, ending in a drop; and a pool of it on the plate.
+export function icingDrip(color, len) {
+  const g = new THREE.Group();
+  const m = mat(color, { roughness: 0.45 });
+  const run = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, len, 4, 10), m);
+  run.position.y = -len / 2;
+  run.scale.z = 0.5;
+  const drop = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), m);
+  drop.position.y = -len - 0.03;
+  drop.scale.set(1, 1.1, 0.6);
+  g.add(run, drop);
+  return shade(g);
+}
+
+export function icingPool(color) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(RF - 0.05, RF + 0.3, 64, 1), mat(color, { roughness: 0.4, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2;
+  m.receiveShadow = true;
+  return m;
+}
+
+// Writes a crack across the icing's top canvas, where a cracked sponge shows through.
+export function crackLine(tex, seed = 1) {
+  const { g } = tex.userData;
+  g.strokeStyle = 'rgba(90, 50, 25, 0.85)';
+  g.lineWidth = 4;
+  g.beginPath();
+  for (let i = 0; i <= 12; i++) g.lineTo(40 + i * 15, 128 + (i % 2 ? 1 : -1) * (5 + ((i * 7 + seed) % 6)));
+  g.stroke();
+  tex.needsUpdate = true;
 }
 
 const glass = () => mat(0xE4F2F4, { transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide });
@@ -168,38 +245,51 @@ function paintable(w, h) {
   return mat(0xffffff, { map: t, alphaTest: 0.5, roughness: 0.5, side: THREE.DoubleSide });
 }
 
-export function icing() {
+// The icing over a sponge of height top (cake space); bump raises (dome) or sinks (dip) the middle.
+export function icing(top0 = TOP, bump = 0) {
   const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.CircleGeometry(RF, 64), paintable(256, 256));
+  const geo = new THREE.CircleGeometry(RF, 64, 0, Math.PI * 2);
+  if (bump) {
+    // Rebuild as rings, so the middle can rise or sink.
+    const ring = new THREE.RingGeometry(0.001, RF, 64, 8);
+    const pos = ring.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const r = Math.hypot(pos.getX(i), pos.getY(i));
+      pos.setZ(i, bump * (1 - (r / RF) ** 2));
+    }
+    ring.computeVertexNormals();
+    geo.copy(ring);
+  }
+  const top = new THREE.Mesh(geo, paintable(256, 256));
   top.rotation.x = -Math.PI / 2;
-  top.position.y = TOP;
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, TOP, 72, 1, true), paintable(512, 64));
-  side.position.y = TOP / 2;
+  top.position.y = top0;
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, top0, 72, 1, true), paintable(512, 64));
+  side.position.y = top0 / 2;
   g.add(top, side);
   g.userData = { top, side };
   return shade(g);
 }
 
 // A dab of icing at a point on the canvas: a darker rim under a pale swirl, so blobs read as soft cream.
-export function dab(tex, x, y, r) {
+export function dab(tex, x, y, r, col = ICINGS.pink) {
   const { g } = tex.userData;
-  g.fillStyle = K.icingDark;
+  g.fillStyle = col.dark;
   g.beginPath(); g.arc(x, y, r * 1.08, 0, Math.PI * 2); g.fill();
-  g.fillStyle = K.icingCss;
+  g.fillStyle = col.css;
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = K.icingLight;
+  g.strokeStyle = col.light;
   g.lineWidth = Math.max(1.5, r * 0.12);
   g.beginPath(); g.arc(x - r * 0.15, y - r * 0.1, r * 0.55, 3.6, 5.6); g.stroke();
   tex.needsUpdate = true;
 }
 
 // A side band, full height, wavy at the top.
-export function band(tex, x, w) {
+export function band(tex, x, w, col = ICINGS.pink) {
   const { g, c } = tex.userData;
   for (const ox of [0, -c.width, c.width]) {
-    g.fillStyle = K.icingCss;
+    g.fillStyle = col.css;
     g.fillRect(x + ox - w, 0, w * 2, c.height);
-    g.strokeStyle = K.icingLight;
+    g.strokeStyle = col.light;
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(x + ox - w * 0.6, c.height * 0.3); g.quadraticCurveTo(x + ox, c.height * 0.15, x + ox + w * 0.6, c.height * 0.35); g.stroke();
   }
@@ -299,12 +389,6 @@ export function candle(i, glowTex) {
   return g;
 }
 
-export function spotMarker() {
-  const m = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 8, 28), new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.85, depthWrite: false }));
-  m.rotation.x = Math.PI / 2;
-  return m;
-}
-
 export function match(glowTex) {
   const g = new THREE.Group();
   const stick = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.6, 0.035), mat(0xE6C590, { roughness: 0.7 }));
@@ -335,15 +419,17 @@ function sector(r, f0, f1, y0, depth, color) {
 
 // One wedge of the iced cake, from angle f0 to f1 (atan2(z, x) in cake space). Its origin sits at
 // the wedge's middle so it can be lifted and turned on its own.
-export function slice(f0, f1) {
+export function slice(f0, f1, o = {}) {
+  const crumb = o.crumb ?? K.crumb, ice = o.icing ?? K.icing;
   const g = new THREE.Group();
   const parts = [
-    sector(R, f0, f1, 0, 0.3, K.crumb),
+    sector(R, f0, f1, 0, 0.3, crumb),
     sector(R - 0.02, f0, f1, 0.3, 0.07, K.jam),
-    sector(R, f0, f1, 0.37, H - 0.37, K.crumb),
-    sector(RF, f0, f1, H, TOP - H + 0.01, K.icing)
+    sector(R, f0, f1, 0.37, H - 0.37, crumb)
   ];
-  const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, TOP + 0.01, 10, 1, true, Math.PI / 2 - f1, f1 - f0), mat(K.icing, { roughness: 0.5, side: THREE.DoubleSide }));
+  if (ice != null && o.iced !== false) parts.push(sector(RF, f0, f1, H, TOP - H + 0.01, ice));
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, TOP + 0.01, 10, 1, true, Math.PI / 2 - f1, f1 - f0), mat(ice, { roughness: 0.5, side: THREE.DoubleSide }));
+  side.visible = o.iced !== false;
   side.position.y = (TOP + 0.01) / 2;
   parts.push(side);
   const mid = (f0 + f1) / 2, rc = R * 0.58;

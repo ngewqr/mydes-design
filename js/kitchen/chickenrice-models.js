@@ -65,7 +65,29 @@ export function chicken() {
 }
 
 // A deep enamel pot with golden broth, ginger slices and spring onion knots floating.
-export function stockPot(r = 1.2) {
+// Things the cook can drop in the broth: ginger slices, spring onion and garlic float on top.
+export function gingerSlice() {
+  const gi = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 16), mat(C.ginger, { roughness: 0.6 }));
+  gi.scale.set(1, 1, 0.75);
+  return shade(gi);
+}
+export function onionKnot() {
+  const on = new THREE.Group();
+  const green = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.42, 4, 10), mat(CR.onion, { roughness: 0.55 }));
+  green.rotation.z = Math.PI / 2;
+  const white = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.14, 4, 10), mat(0xF1F2DE, { roughness: 0.5 }));
+  white.rotation.z = Math.PI / 2;
+  white.position.x = 0.3;
+  on.add(green, white);
+  return shade(on);
+}
+export function garlicClove() {
+  const g = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10), mat(0xF4EEDC, { roughness: 0.55 }));
+  g.scale.set(1, 0.75, 1.45);
+  return shade(g);
+}
+
+export function stockPot(r = 1.2, bare = false) {
   const g = new THREE.Group();
   const enamel = mat(CR.pot, { roughness: 0.35, side: THREE.DoubleSide });
   const body = new THREE.Mesh(lathe([[0, 0.02], [r * 0.95, 0], [r, 0.08], [r, 0.82], [r * 1.04, 0.86], [r * 0.97, 0.88], [r * 0.95, 0.84], [r * 0.95, 0.12], [0, 0.1]]), enamel);
@@ -84,25 +106,20 @@ export function stockPot(r = 1.2) {
   broth.position.y = 0.66;
   g.add(broth);
   const floats = new THREE.Group();
-  for (let i = 0; i < 6; i++) {
-    const gi = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.025, 16), mat(C.ginger, { roughness: 0.6 }));
-    const a = i * 1.1 + 0.3, d = 0.45 + (i % 3) * 0.17;
-    gi.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
-    gi.scale.set(1, 1, 0.75);
-    floats.add(gi);
-  }
-  for (let i = 0; i < 4; i++) {
-    const on = new THREE.Group();
-    const green = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.42, 4, 10), mat(CR.onion, { roughness: 0.55 }));
-    green.rotation.z = Math.PI / 2;
-    const white = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.14, 4, 10), mat(0xF1F2DE, { roughness: 0.5 }));
-    white.rotation.z = Math.PI / 2;
-    white.position.x = 0.3;
-    on.add(green, white);
-    const a = i * 1.7 + 1.0, d = 0.6 + (i % 2) * 0.12;
-    on.position.set(Math.cos(a) * d, 0.01, Math.sin(a) * d);
-    on.rotation.y = a + 1.2;
-    floats.add(on);
+  if (!bare) {
+    for (let i = 0; i < 6; i++) {
+      const gi = gingerSlice();
+      const a = i * 1.1 + 0.3, d = 0.45 + (i % 3) * 0.17;
+      gi.position.set(Math.cos(a) * d, 0, Math.sin(a) * d);
+      floats.add(gi);
+    }
+    for (let i = 0; i < 4; i++) {
+      const on = onionKnot();
+      const a = i * 1.7 + 1.0, d = 0.6 + (i % 2) * 0.12;
+      on.position.set(Math.cos(a) * d, 0.01, Math.sin(a) * d);
+      on.rotation.y = a + 1.2;
+      floats.add(on);
+    }
   }
   floats.position.y = 0.68;
   g.add(floats);
@@ -172,7 +189,13 @@ export function ricePot(r = 1.05) {
   const spin = new THREE.Group();
   spin.add(grains);
   g.add(spin);
-  g.userData = { r, riceMat, spin };
+  // Stock poured in rises over the grains; cooking soaks it up.
+  const water = new THREE.Mesh(new THREE.CircleGeometry(r * 0.93, 48), mat(0xE7CF8E, { roughness: 0.05, transparent: true, opacity: 0.72 }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.56;
+  water.visible = false;
+  g.add(water);
+  g.userData = { r, riceMat, spin, bed, water };
   return shade(g);
 }
 
@@ -444,4 +467,71 @@ export function clocheString(r = 1.5, h = 0.9) {
   knot.position.y = h + 0.2;
   g.add(knot);
   return shade(g);
+}
+
+// A handful of chopped aromatics fried with the rice: garlic, shallot or ginger bits.
+const BIT = { garlic: [0xF2E8C8, 0.05], shallot: [0xB8607A, 0.045], ginger: [0xE6C866, 0.045] };
+export function riceBits(kind, n = 12, spread = 0.8) {
+  const g = new THREE.Group();
+  const [col, size] = BIT[kind];
+  const m = mat(col, { roughness: 0.5 });
+  const geo = kind === 'shallot' ? new THREE.TorusGeometry(size, size * 0.35, 6, 12) : new THREE.BoxGeometry(size, size * 0.7, size);
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.Mesh(geo, m);
+    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * spread;
+    b.position.set(Math.cos(a) * d, 0.58 + Math.random() * 0.02, Math.sin(a) * d);
+    b.rotation.set(kind === 'shallot' ? Math.PI / 2 + (Math.random() - 0.5) * 0.5 : Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    g.add(b);
+  }
+  g.userData.mat = m;
+  return shade(g);
+}
+
+// Toppings scattered over one slice of chicken (local to the slice).
+const TOP = { sesame: 0xF6EBD2, onion: CR.onion, coriander: 0x4F8F3A, shallot: 0xB4703A, chilli: CR.chilli };
+export function sliceTop(kind, n = 4) {
+  const g = new THREE.Group();
+  const m = mat(TOP[kind], { roughness: 0.5, side: THREE.DoubleSide });
+  for (let i = 0; i < n; i++) {
+    let o;
+    if (kind === 'sesame') { o = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), m); o.scale.set(1, 0.5, 1.6); }
+    else if (kind === 'onion' || kind === 'chilli') { o = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.014, 6, 12), m); o.rotation.x = Math.PI / 2; }
+    else if (kind === 'coriander') { o = new THREE.Mesh(new THREE.CircleGeometry(0.05, 7), m); o.rotation.x = -Math.PI / 2; o.scale.set(1, 0.8, 1); }
+    else { o = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.012, 5, 10, Math.PI * 1.4), m); o.rotation.set(Math.PI / 2, 0, Math.random() * 3); }
+    o.position.set((Math.random() - 0.5) * 0.16, 0.168 + Math.random() * 0.01, (Math.random() - 0.5) * 0.46);
+    if (kind !== 'onion' && kind !== 'chilli' && kind !== 'shallot') o.rotation.z = Math.random() * 3;
+    g.add(o);
+  }
+  return shade(g);
+}
+
+// A pool of soy and sesame oil on the plate, under the chicken; it spreads as more is poured.
+export function soyPool() {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), mat(0x4A2210, { roughness: 0.06, transparent: true, opacity: 0.85 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.075;
+  m.scale.setScalar(0.001);
+  m.receiveShadow = true;
+  return m;
+}
+
+// A clay lid for the rice pot, with a little knob.
+export function riceLid(r = 1.05) {
+  const g = new THREE.Group();
+  const m = mat(CR.clay, { roughness: 0.55 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), m);
+  dome.scale.y = 0.28;
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 10), mat(0x4A2416, { roughness: 0.5 }));
+  knob.scale.y = 0.7;
+  knob.position.y = r * 0.28 + 0.05;
+  g.add(dome, knob);
+  return shade(g);
+}
+
+// A dark crust ring where rice with too little water caught on the bottom of the pot.
+export function crust(r = 0.9) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.6, r * 0.93, 40), mat(0x5A3014, { roughness: 0.9 }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.575;
+  return m;
 }
