@@ -68,7 +68,7 @@ export class Heat {
       this.level = Math.min(2, this.level + dt / (o.goodS + o.overS + 1.5));
       const over = this.level - 1, goodEnd = this.goodEnd, overEnd = this.overEnd;
       const state = over < goodEnd ? 'good' : over < overEnd ? 'over' : 'bad';
-      if (state !== this.state) { this.state = state; this.hooks.say(WORDS[o.kind][state]); }
+      if (state !== this.state) { this.state = state; if (state !== 'good') this.hooks.say(WORDS[o.kind][state]); }
       // The food changes as it overcooks.
       const t = Math.max(0, (over - goodEnd) / (1 - goodEnd));
       this.look(t);
@@ -91,7 +91,9 @@ export class Heat {
       });
       root.userData.heatScale = root.userData.heatScale || root.scale.clone();
     }
-    this.hooks.say(WORDS[this.o.kind].good);
+    // The prompt follows the button: "Smells good. Flip them now?"
+    const act = this.o.action.charAt(0).toLowerCase() + this.o.action.slice(1);
+    this.hooks.say(this.o.goodText || `${this.o.kind === 'boil' ? 'Looks done' : 'Smells good'}. ${act.charAt(0).toUpperCase() + act.slice(1)} now?`);
   }
 
   look(t) {
