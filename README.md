@@ -53,8 +53,9 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 
 - `js/kitchen/scene.js`: the three.js table, camera, tweens and picking. `js/kitchen/models.js`: shared objects, all made in code (no model files). `js/kitchen/app.js`: the page, menu, gift links and eating.
 - Each dish is one module (`js/kitchen/dumplings.js` and so on) registered in `DISHES` in `app.js`. A dish exports `id`, `name`, `blurb`, `color` (menu tile), `piece` ("Tap a dumpling"), optional `noun` (for "cooked you …" when lowercasing the name is wrong), `ready`, `wrapHint`, `openHint`, optional `photo(d)` (the object the menu picture frames; default: the biggest thing on the table), and the functions `setup`, `steps`, `serve`, `setupServed`, `wrap`, `unwrap`, `eatables` and `bite`. Every step has a skip ("Do this step for me").
+- Toppings: once a dish is ready, a tray of extras appears above the buttons. Tapping one drops a portion on the food. After that, tapping or dragging over the food adds more where the finger goes, shaking the phone scatters a few, and Undo takes back the last go. The models and each dish's tray are in `js/kitchen/extras.js` (`TOPPINGS`, `MENU`). Placing, undo, riding along when a piece is eaten or packed, and saving to gift links are in `js/kitchen/garnish.js`. A portion sits on whatever it landed on. When eating starts, any portion left on a plate or broth moves onto the nearest piece, so it is eaten with that piece. Add new topping ids at the end of `TOPPINGS`, because gift links name toppings by their position in that list.
 - `?dish=<id>` starts cooking straight away.
-- Gift links carry the dish, names and note in the URL (`?gift=`), so nothing is stored. Opening one shows the note, uncovers the dish and lets the person eat.
+- Gift links carry the dish, names, note and up to 80 topping portions in the URL (`?gift=`), so nothing is stored. Opening one shows the note, uncovers the dish and lets the person eat.
 - Share image: `assets/kitchen-share-2.jpg` (1200×630).
 
 ## Accessibility
