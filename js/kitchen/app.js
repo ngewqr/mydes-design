@@ -186,6 +186,7 @@ function nextStep() {
 async function ready() {
   mode = 'serving';
   cur = null;
+  if (amt) amt.done();
   card({ title: dish.ready, hint: verdict() });
   show('ready');
   await dish.serve(d);
