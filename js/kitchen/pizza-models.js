@@ -8,6 +8,10 @@ export const K = {
   crust: 0xCF8840,
   cheese: 0xF3D274,
   melted: 0xF4C554,
+  cheddar: 0xF0A23A,
+  cheddarMelted: 0xE88A22,
+  parmesan: 0xF7EFD6,
+  parmesanMelted: 0xF2DDA4,
   pepperoni: 0xC0402F,
   pepperoniBaked: 0x8F2A1E,
   mushroom: 0xEADCC2,
@@ -57,25 +61,38 @@ export function rng(seed) {
 }
 
 // ---------- Textures ----------
-const sauceTex = once(() => { const t = canvasTex(256, 256, (g) => {
-  const R = rng(3);
-  g.fillStyle = '#B5321D';
-  g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.fill();
-  for (let i = 0; i < 70; i++) {
-    const a = (i / 70) * Math.PI * 2, r = 104 + R() * 10;
-    g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 7 + R() * 6, 0, Math.PI * 2); g.fill();
-  }
-  for (let i = 0; i < 40; i++) {
-    const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 100;
-    g.fillStyle = R() < 0.5 ? 'rgba(140,30,15,0.5)' : 'rgba(230,90,60,0.35)';
-    g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4 + R() * 10, 0, Math.PI * 2); g.fill();
-  }
-  for (let i = 0; i < 70; i++) {
-    const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 104;
-    g.fillStyle = R() < 0.6 ? 'rgba(70,95,35,0.85)' : 'rgba(90,40,20,0.7)';
-    g.fillRect(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 2 + R() * 2, 1.5 + R() * 2);
-  }
-}); t.center.set(0.5, 0.5); return t; });
+// Each sauce has its own look: tomato, pesto and garlic cream.
+export const SAUCES = {
+  tomato: { name: 'Tomato', base: '#B5321D', dark: 'rgba(140,30,15,0.5)', light: 'rgba(230,90,60,0.35)', herb: 'rgba(70,95,35,0.85)', pool: 0x9E2614 },
+  pesto: { name: 'Pesto', base: '#5B8A2E', dark: 'rgba(40,70,20,0.55)', light: 'rgba(150,180,80,0.4)', herb: 'rgba(240,225,170,0.8)', pool: 0x3F6A22 },
+  cream: { name: 'Garlic cream', base: '#F0E4C8', dark: 'rgba(205,185,140,0.5)', light: 'rgba(255,250,235,0.6)', herb: 'rgba(80,110,50,0.8)', pool: 0xE6D8B6 }
+};
+const sauceTexs = {};
+export function sauceTex(kind = 'tomato') {
+  if (sauceTexs[kind]) return sauceTexs[kind];
+  const S = SAUCES[kind];
+  const t = canvasTex(256, 256, (g) => {
+    const R = rng(3);
+    g.fillStyle = S.base;
+    g.beginPath(); g.arc(128, 128, 108, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 70; i++) {
+      const a = (i / 70) * Math.PI * 2, r = 104 + R() * 10;
+      g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 7 + R() * 6, 0, Math.PI * 2); g.fill();
+    }
+    for (let i = 0; i < 40; i++) {
+      const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 100;
+      g.fillStyle = R() < 0.5 ? S.dark : S.light;
+      g.beginPath(); g.arc(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 4 + R() * 10, 0, Math.PI * 2); g.fill();
+    }
+    for (let i = 0; i < 70; i++) {
+      const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 104;
+      g.fillStyle = R() < 0.6 ? S.herb : 'rgba(90,40,20,0.5)';
+      g.fillRect(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 2 + R() * 2, 1.5 + R() * 2);
+    }
+  });
+  t.center.set(0.5, 0.5);
+  return (sauceTexs[kind] = t);
+}
 
 const meltTex = once(() => canvasTex(256, 256, (g) => {
   const R = rng(11);
@@ -179,9 +196,13 @@ export function doughHeight(r, t) {
 export function pieMats() {
   return {
     dough: mat(K.dough, { roughness: 0.85, side: THREE.DoubleSide }),
-    sauce: mat(0xffffff, { map: sauceTex(), alphaTest: 0.5, roughness: 0.42 }),
+    sauce: mat(0xffffff, { map: sauceTex('tomato'), alphaTest: 0.5, roughness: 0.42 }),
+    pool: mat(SAUCES.tomato.pool, { roughness: 0.12 }),
+    hole: mat(0x5A3A22, { roughness: 1 }),
     melt: mat(0xffffff, { map: meltTex(), transparent: true, opacity: 0, depthWrite: false, roughness: 0.38 }),
     shred: mat(K.cheese, { roughness: 0.65 }),
+    cheddar: mat(K.cheddar, { roughness: 0.6 }),
+    parmesan: mat(K.parmesan, { roughness: 0.8 }),
     pepperoni: mat(K.pepperoni, { roughness: 0.5 }),
     mushroom: mat(K.mushroom, { roughness: 0.8 }),
     mushroomEdge: mat(K.mushroomEdge, { roughness: 0.8 }),
@@ -205,13 +226,18 @@ export function pie(m) {
     const melt = new THREE.Mesh(wedgeDisc(1.32, i), m.melt);
     melt.position.y = 0.112;
     melt.visible = false;
-    const shreds = new THREE.Group(), tops = new THREE.Group();
-    s.add(dough, sauce, melt, shreds, tops);
+    // Too much sauce pools in the middle.
+    const pool = new THREE.Mesh(wedgeDisc(0.8, i), m.pool);
+    pool.position.y = 0.09;
+    pool.visible = false;
+    const shreds = new THREE.Group(), tops = new THREE.Group(), holes = new THREE.Group();
+    s.add(dough, sauce, pool, melt, shreds, tops, holes);
     shade(s);
     melt.castShadow = false;
     sauce.castShadow = false;
     const mid = (i + 0.5) * W;
-    s.userData = { i, mid, dir: new THREE.Vector3(Math.cos(mid), 0, Math.sin(mid)), push: new THREE.Vector3(), dough, sauce, melt, shreds, tops, a, b };
+    s.userData = { i, mid, dir: new THREE.Vector3(Math.cos(mid), 0, Math.sin(mid)), push: new THREE.Vector3(), dough, sauce, pool, melt, shreds, tops, holes, a, b };
+    pool.castShadow = false;
     g.add(s);
     g.userData.slices.push(s);
   }
@@ -244,7 +270,28 @@ export function settle(x, z, maxR, size) {
 }
 
 const shredGeo = once(() => new THREE.CapsuleGeometry(0.022, 0.13, 2, 6).rotateZ(Math.PI / 2));
-export function shred(m) { const s = new THREE.Mesh(shredGeo(), m.shred); s.castShadow = true; return s; }
+const CHEESE_MAT = { mozzarella: 'shred', cheddar: 'cheddar', parmesan: 'parmesan' };
+export function shred(m, type = 'mozzarella') {
+  const s = new THREE.Mesh(shredGeo(), m[CHEESE_MAT[type] || 'shred']);
+  if (type === 'parmesan') s.scale.setScalar(0.7);
+  s.castShadow = true;
+  return s;
+}
+
+// A tear in dough rolled too thin: a ragged dark gap.
+const holeGeo = once(() => {
+  const s = new THREE.Shape();
+  for (let i = 0; i <= 12; i++) {
+    const a = (i / 12) * Math.PI * 2, r = 1 + 0.35 * Math.sin(i * 2.7) * Math.cos(i * 1.3);
+    if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.6); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r * 0.6);
+  }
+  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+});
+export function hole(m, size) {
+  const h = new THREE.Mesh(holeGeo(), m.hole);
+  h.scale.setScalar(size);
+  return h;
+}
 
 // ---------- Toppings ----------
 const pepGeo = once(() => new THREE.CylinderGeometry(0.17, 0.17, 0.035, 28));

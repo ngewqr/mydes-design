@@ -150,11 +150,25 @@ export function setCook(m, lo, hi) {
     const w = u.wy[i];
     // The edge of the raw side browns a little as heat creeps up from the pan.
     const c = Math.min(1, lo * (1 - w) + hi * w + 0.5 * u.rim[i] * (w * lo + (1 - w) * hi));
-    tmp.copy(RAW).lerp(COOKED, c).multiplyScalar(u.noise[i] * (1 - 0.16 * c * c * (((i * 7919) % 13) / 13)));
+    tmp.copy(u.raw || RAW).lerp(u.cooked || COOKED, c).multiplyScalar(u.noise[i] * (1 - 0.16 * c * c * (((i * 7919) % 13) / 13)));
     col.setXYZ(i, tmp.r, tmp.g, tmp.b);
   }
   col.needsUpdate = true;
   m.material.roughness = 0.82 - 0.3 * Math.min(lo, hi);
+}
+
+// Mince: beef, chicken or a veggie mix, each with its own raw and cooked colour.
+export const MINCE = {
+  beef: { name: 'Beef', raw: 0xD8837C, cooked: 0x6B3A22 },
+  chicken: { name: 'Chicken', raw: 0xF0C2B0, cooked: 0xC98A4E },
+  veggie: { name: 'Veggie', raw: 0x9C8A52, cooked: 0x5E4A2A }
+};
+export function setMince(m, kind) {
+  const k = MINCE[kind] || MINCE.beef;
+  m.userData.kind = kind;
+  m.userData.raw = new THREE.Color(k.raw);
+  m.userData.cooked = new THREE.Color(k.cooked);
+  setCook(m, m.userData.lo, m.userData.hi);
 }
 
 // A square slice that droops over the patty edge as it melts.
@@ -223,6 +237,36 @@ export function squiggle() {
   const m = new THREE.Mesh(geo, mat(B.sauce, { roughness: 0.22 }));
   m.userData.grow = (t) => geo.setDrawRange(0, Math.floor((geo.index.count / 3) * Math.max(0, Math.min(1, t))) * 3);
   return shade(m);
+}
+
+// A layer of pickle slices.
+export function pickles() {
+  const g = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(0.13, 0.13, 0.025, 20);
+  const m = mat(0x7A9A3A, { roughness: 0.4 }), seeds = mat(0xC7D38A, { roughness: 0.5 });
+  for (const [x, z] of [[-0.2, -0.1], [0.18, -0.16], [0.02, 0.2], [0.22, 0.14], [-0.16, 0.2]]) {
+    const p = new THREE.Mesh(geo, m);
+    p.position.set(x, 0.012, z);
+    const c = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), seeds);
+    c.rotation.x = -Math.PI / 2;
+    c.position.set(x, 0.026, z);
+    g.add(p, c);
+  }
+  return shade(g);
+}
+
+// A few rings of raw onion.
+export function onion() {
+  const g = new THREE.Group();
+  const m = mat(0xF3EEF0, { roughness: 0.35 }), edge = mat(0xB98AAE, { roughness: 0.4 });
+  for (const [r, x, z] of [[0.3, -0.05, 0.02], [0.2, 0.12, -0.08], [0.14, -0.14, 0.12]]) {
+    const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.022, 6, 40), r > 0.25 ? edge : m);
+    t.rotation.x = Math.PI / 2;
+    t.scale.z = 0.6;
+    t.position.set(x, 0.015, z);
+    g.add(t);
+  }
+  return shade(g);
 }
 
 // Bun halves. Each has a crust and a cut face that toasts on the pan.
