@@ -93,9 +93,12 @@
   <h2 id="stepTitle"></h2>
   <p id="stepHint" class="hint"></p>
   <div class="bar" hidden><i id="stepBar"></i></div>
+  <div id="amt" class="amt" hidden><b id="amtBand"></b><i id="amtFill"></i><span id="amtLabel"></span></div>
+  <div id="heat" class="heat" hidden><span class="z raw">Raw</span><span class="z good">Just right</span><span class="z over">Overdone</span><i id="heatPin"></i></div>
 </section>
 
 <footer id="foot" class="foot" hidden>
+  <button id="offBtn" class="btn" type="button" hidden>Take it off</button>
   <div id="dots" class="dots" aria-hidden="true"></div>
   <button id="skipBtn" class="text" type="button">Do this step for me</button>
 </footer>
@@ -111,6 +114,10 @@
 <section id="ready" class="actions" hidden>
   <button id="giftBtn" class="btn quiet" type="button">Gift it</button>
   <button id="eatBtn" class="btn" type="button">Have some</button>
+</section>
+
+<section id="ruined" class="actions" hidden>
+  <button id="binBtn" class="btn" type="button">Throw it away</button>
 </section>
 
 <section id="after" class="actions" hidden>
