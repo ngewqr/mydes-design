@@ -158,21 +158,45 @@ export class Bits {
   }
 }
 
-// The five kinds of loose food, sharing one grain material so soy can turn it golden.
+// Mix-ins the cook can add as they like. Each has a shape and a colour.
+export const MIX = {
+  pea: { name: 'Peas', color: FR.pea, geo: () => new THREE.SphereGeometry(0.045, 10, 8), rough: 0.45 },
+  carrot: { name: 'Carrot', color: FR.carrot, geo: () => new THREE.BoxGeometry(0.075, 0.07, 0.075), rough: 0.55 },
+  corn: { name: 'Corn', color: 0xF4C430, geo: () => { const g = new THREE.SphereGeometry(0.042, 8, 6); g.scale(1, 0.8, 1.15); return g; }, rough: 0.4 },
+  prawn: { name: 'Prawns', color: 0xF29070, geo: () => new THREE.TorusGeometry(0.075, 0.032, 8, 14, Math.PI * 1.4), rough: 0.45, tilt: 0.5 },
+  charsiu: { name: 'Char siu', color: 0xB4402A, geo: () => new THREE.BoxGeometry(0.11, 0.07, 0.11), rough: 0.5 },
+  sausage: { name: 'Lap cheong', color: 0x9E2F33, geo: () => new THREE.CylinderGeometry(0.055, 0.055, 0.035, 14), rough: 0.35 }
+};
+
+// A little heap of one mix-in, for its chip.
+export function mixIcon(kind, n = 7) {
+  const g = new THREE.Group();
+  const spec = MIX[kind], geo = spec.geo(), m = mat(spec.color, { roughness: spec.rough });
+  for (let i = 0; i < n; i++) {
+    const o = new THREE.Mesh(geo, m);
+    const a = i * 2.4, r = i ? 0.07 + (i % 3) * 0.04 : 0;
+    o.position.set(Math.cos(a) * r, (i % 2) * 0.03, Math.sin(a) * r);
+    o.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    g.add(o);
+  }
+  return shade(g);
+}
+
+// The loose food: rice sharing one grain material so soy can turn it golden, the mix-ins, egg,
+// spring onion and white pepper.
 export function foodKinds(bits, grainMat) {
   const grain = new THREE.CapsuleGeometry(0.019, 0.05, 2, 6);
   bits.kind('rice', grain, grainMat, 440);
-  bits.kind('pea', new THREE.SphereGeometry(0.045, 10, 8), mat(FR.pea, { roughness: 0.45 }), 36);
-  bits.kind('carrot', new THREE.BoxGeometry(0.075, 0.07, 0.075), mat(FR.carrot, { roughness: 0.55 }), 36);
+  for (const [k, spec] of Object.entries(MIX)) bits.kind(k, spec.geo(), mat(spec.color, { roughness: spec.rough }), 60, spec.tilt);
   const curd = new THREE.IcosahedronGeometry(0.07, 0);
   curd.scale(1, 0.6, 1);
   bits.kind('egg', curd, mat(FR.egg, { roughness: 0.7 }), 26, 0.6);
   const ring = new THREE.TorusGeometry(0.042, 0.017, 6, 14);
   ring.rotateX(Math.PI / 2);
   bits.kind('onion', ring, mat(FR.onion, { roughness: 0.5 }), 24, 0.5);
+  bits.kind('pepper', new THREE.SphereGeometry(0.013, 5, 4), mat(0x8E8370, { roughness: 0.8 }), 80, 0.2);
 }
 
-// ---------- Wok and burner ----------
 export const WOK_R = 1.25;
 export const wokSurf = (r) => 0.28 + 0.57 * Math.pow(Math.min(r, WOK_R) / WOK_R, 2);
 
@@ -502,4 +526,19 @@ export function setFlap(pivot, t) {
   const { shut, open } = pivot.userData;
   const a = shut + (open - shut) * t;
   if (pivot.userData.axis === 'x') pivot.rotation.x = a; else pivot.rotation.z = a;
+}
+
+// A little heap of rice grains, for the rice chip.
+export function riceHeap() {
+  const g = new THREE.Group();
+  const m = mat(FR.rice, { roughness: 0.55 });
+  const geo = new THREE.CapsuleGeometry(0.019, 0.05, 2, 6);
+  for (let i = 0; i < 40; i++) {
+    const o = new THREE.Mesh(geo, m);
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.16;
+    o.position.set(Math.cos(a) * r, (0.16 - r) * 0.5, Math.sin(a) * r);
+    o.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    g.add(o);
+  }
+  return shade(g);
 }
