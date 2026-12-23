@@ -1,6 +1,7 @@
-// Tacos: warm the tortillas on a hot pan (flick to flip), cook the mince (stir), pinch the shells
-// into a stand, spoon in the filling, shake on the toppings, twist a lime over them. Every rich
-// gesture also has a plain one (tap, drag, press and hold), and a skip that animates the step.
+// Tacos: warm the tortillas on a hot pan (they can burn), cook any filling you like (it can burn
+// too), spoon in as much as you like, pinch the shells into a stand, pile on toppings, squeeze
+// a lime. Too much filling drips, spills or splits the shell; too many toppings fall off; too
+// much lime is sour. Every rich gesture also has a plain one (tap, drag, press and hold).
 import * as THREE from 'three';
 import { ease } from './scene.js';
 import * as TM from './tacos-models.js';
@@ -17,15 +18,26 @@ const COMAL = V(0, 0, -0.55);
 const PAN_SPOTS = [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].map(([x, z]) => V(COMAL.x + x, 0.075, COMAL.z + z));
 const RAW = V(-1.65, 0, 1.75);
 const WARM = V(1.55, 0, 1.7);
-const WARM_BACK = V(1.4, 0, -1.65);
 const SKILLET = V(0, 0, -0.45);
-const SKILLET_BACK = V(-1.25, 0, -1.7);
 const HOLDER = V(0, 0, 0.75);
-const BOWLS = { lettuce: V(-1.65, 0, -1.5), cheese: V(-0.55, 0, -1.5), tomato: V(0.55, 0, -1.5), avocado: V(1.65, 0, -1.5) };
 const LIME = V(1.45, 0, 2.0);
 const SPINE = 0.1; // the slab top of the holder, where each shell's spine rests
 
 const slotPos = (i) => V(HOLDER.x + TM.SLOT_X[i], SPINE, HOLDER.z);
+// Flat tortillas waiting for filling, in a row behind where the stand will go.
+const FLAT = TM.SLOT_X.map((x) => V(x, 0.03, -0.8));
+const SKILLET_FRONT = V(0, 0, 1.75);
+
+// The free amounts, and the bands that work.
+const HANDFUL = 0.15, PAN_OK = [0.3, 0.76];       // handfuls in the pan
+const SPOONFUL = 0.25, SPOON_OK = [0.45, 0.8];    // per taco; past it drips when eaten
+const SPILL = 1.05, SPLIT = 1.4;                  // filling that spills when folded, or splits the shell
+const TOP_PIECES = 16, TOP_OK = [0.3, 0.8], TOP_FALL = 1.1;
+const LIME_OK = [0.3, 0.7];
+
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const FILL_CHIPS = ['beef', 'chicken', 'pork', 'beans', 'mushroom', 'peppers', 'onion'].map((id) => ({ id, name: TM.FILLS[id].name, swatch: hex(TM.FILLS[id].raw), make: () => TM.handful(id) }));
+const TOP_CHIPS = Object.entries(TM.TOPS).map(([id, x]) => ({ id, name: x.name, swatch: x.swatch, make: () => TM.pinch(id) }));
 
 // Steam from whatever is hot, now and then.
 const steamy = (k, at, spread, size, chance) => { if (Math.random() < chance) k.puff(at, spread, size); };
@@ -95,48 +107,39 @@ export const tacos = {
   steps: [
     {
       title: 'Warm the tortillas',
-      hint: 'Tap to lay one on the pan',
+      hint: 'Tap to lay the tortillas on the hot pan',
       start(d, ui) {
-        this.fast = false;
-        this.done = false;
+        this.h = null;
+        this.objs = [];
         this.g = null;
-        this.said = this.hint;
+        this.taken = false;
+        this.autoFlip = false;
         d.warmed = 0;
-        d.k.tickers.add(this.tick = (dt) => this.heat(d, ui, dt));
+        d.k.tickers.add(this.tick = (dt) => this.frame(d, ui, dt));
       },
-      say(ui, text) { if (text !== this.said) { this.said = text; ui.hint(text); } },
-      heat(d, ui, dt) {
-        let prog = 0, ready = false, onPan = false;
-        for (const t of d.tortillas) {
-          const u = t.userData;
-          if (u.st === 'pan') {
-            u.h0 = Math.min(1, u.h0 + dt * (this.fast ? 2.2 : 0.75));
-            if (u.h0 >= 1) u.st = 'ready';
-          } else if (u.st === 'pan2') {
-            u.h1 = Math.min(1, u.h1 + dt * (this.fast ? 2.4 : 0.95));
-            if (u.h1 >= 1) this.toWarmer(d, t, ui);
-          }
-          if (u.st === 'ready') { ready = true; if (this.fast) this.flip(d, t); }
-          if (['pan', 'ready', 'flip', 'pan2'].includes(u.st)) {
-            onPan = true;
-            TM.toast(t, (u.h0 + u.h1) / 2);
-            steamy(d.k, V(t.position.x, 0.2, t.position.z), 0.8, 0.45, dt * (u.st === 'ready' ? 3 : 1.2));
-            if (u.st === 'ready') t.position.y = 0.075 + Math.abs(Math.sin(performance.now() / 160)) * 0.025;
-          }
-          prog += u.st === 'warm' ? 1 : ((u.h0 + u.h1) / 2) * 0.95;
+      onPan: (d) => d.tortillas.filter((t) => ['pan', 'flip'].includes(t.userData.st)),
+      frame(d, ui, dt) {
+        const h = this.h;
+        if (!h) return;
+        const L = Math.min(1, h.level);
+        const pan = this.onPan(d);
+        for (const t of pan) {
+          if (h.level < 1) TM.toast(t, L * (t.userData.flipped ? 1 : 0.8));
+          steamy(d.k, V(t.position.x, 0.2, t.position.z), 0.8, 0.45, dt * (0.6 + L * 1.5));
         }
-        ui.progress(prog / 4);
-        if (ready) this.say(ui, 'Spots! Flick it to flip it over');
-        else if (d.raw.length) this.say(ui, onPan ? 'Tap to lay another one on' : 'Tap to lay one on the pan');
-        else this.say(ui, 'Let them warm through');
+        // Once they are cooked, whatever is on the pan can burn (and goes in the bin if it does).
+        if (h.level >= 1) for (const t of pan) if (!this.objs.includes(t)) this.objs.push(t);
+        // "Do this step for me" also flips them halfway; taking them off is still up to the cook.
+        if (this.autoFlip && h.level > 0.5) for (const t of pan) if (!t.userData.flipped) this.flip(d, t);
+        if (h.level < 1 && h.level > 0.35 && !this.saidFlip && pan.some((t) => !t.userData.flipped)) { this.saidFlip = true; ui.hint(d.raw.length ? 'Tap the rest on, and tap one to flip it' : 'Tap a tortilla to flip it'); }
       },
       freeSpot(d) {
         const used = d.tortillas.map((t) => t.userData.spot).filter((s) => s != null && s >= 0);
         return [0, 1, 2, 3].find((i) => !used.includes(i));
       },
-      async place(d) {
+      async place(d, ui) {
         const spot = this.freeSpot(d);
-        if (!d.raw.length || spot == null) return;
+        if (!d.raw.length || spot == null || this.taken) return;
         const t = d.raw.pop();
         const u = t.userData;
         u.st = 'flying';
@@ -144,22 +147,43 @@ export const tacos = {
         const r0 = t.rotation.y;
         d.k.tween(450, (e) => { t.rotation.y = r0 * (1 - e); });
         await d.k.fly(t, PAN_SPOTS[spot], 450, 0.8);
+        if (this.taken) return;
         u.st = 'pan';
         for (let i = 0; i < 3; i++) d.k.puff(V(t.position.x, 0.2, t.position.z), 0.7, 0.5);
+        if (!this.h) this.cook(d, ui);
+        else if (this.h.level >= 1) this.objs.push(t);
       },
-      // A flick tosses it higher, turning the way the finger went.
+      async cook(d, ui) {
+        this.saidFlip = false;
+        this.h = ui.heat({
+          food: 'tortillas', plural: true, kind: 'burn', ruin: 'burnt', cookS: 5, goodS: 3.5, overS: 2.5, objects: this.objs, action: 'Into the basket',
+          look: (x) => { for (const t of this.objs) TM.char(t, x); }
+        });
+        const how = await this.h.done;
+        this.taken = true;
+        const pan = this.onPan(d);
+        if (how === 'over') { d.tortOver = true; ui.flaw('Tortillas over-toasted: they cracked when folded'); }
+        if (pan.some((t) => !t.userData.flipped)) ui.flaw('Some only warmed on one side: a bit stiff');
+        if (d.raw.length) ui.flaw('Some tortillas never got warmed');
+        for (const t of [...pan, ...d.raw.splice(0)]) this.toWarmer(d, t);
+        while (d.warm.length < 4) await wait(60);
+        await wait(250);
+        ui.next();
+      },
       async flip(d, t, toss = 0, dir = 1) {
         const u = t.userData;
+        if (u.st !== 'pan') return;
         u.st = 'flip';
+        u.flipped = true;
         const y0 = 0.075;
         await d.k.tween(440 + toss * 160, (e) => {
           t.position.y = y0 + Math.sin(Math.PI * e) * (0.55 + toss * 0.6);
           t.rotation.z = Math.PI * e * dir;
         });
         t.position.y = y0;
-        u.st = 'pan2';
+        if (u.st === 'flip') u.st = 'pan';
       },
-      async toWarmer(d, t, ui) {
+      async toWarmer(d, t) {
         const u = t.userData;
         u.st = 'moving';
         u.spot = -1;
@@ -170,31 +194,26 @@ export const tacos = {
         t.rotation.z = 0;
         u.st = 'warm';
         d.warm.push(t);
-        if (d.warm.length === 4 && !this.done) {
-          this.done = true;
-          ui.progress(1);
-          ui.next();
-        }
       },
-      nearestReady(d, p, max = Infinity) {
+      nearest(d, p, max = Infinity) {
         let best = null, bd = max;
         for (const t of d.tortillas) {
-          if (t.userData.st !== 'ready') continue;
-          const dist = flat(p, t.position);
+          if (t.userData.st !== 'pan') continue;
+          const dist = flat(p, t.position) + (t.userData.flipped ? 0.5 : 0);
           if (dist < bd) { bd = dist; best = t; }
         }
         return best;
       },
-      down(d, e) { this.g = { x: e.clientX, y: e.clientY, p: d.k.point(e, 0.08) }; this.flicked = false; },
-      // Flick: the main way to flip. A tap or a slow swipe on a spotty one flips it too.
+      down(d, e) { this.g = { p: d.k.point(e, 0.08) }; this.flicked = false; },
+      // A flick up once they are done takes them off; any other flick flips one.
       flick(d, v) {
-        const p = this.g0 ? this.g0.p : d.k.point(v.e, 0.08);
-        const t = this.nearestReady(d, p);
+        if (this.h && this.h.level >= 1 && v.vy < -400) { this.flicked = true; this.h.takeOff(); return; }
+        const t = this.nearest(d, this.g0 ? this.g0.p : d.k.point(v.e, 0.08));
         if (!t) return;
         this.flicked = true;
         this.flip(d, t, Math.min(1, v.speed / 2500), v.vx < 0 ? -1 : 1);
       },
-      up(d, e) {
+      up(d, e, ui) {
         const g = this.g;
         this.g = null;
         this.g0 = g;
@@ -202,81 +221,203 @@ export const tacos = {
         after(() => {
           this.g0 = null;
           if (this.flicked) return;
-          const t = this.nearestReady(d, g.p, 0.8);
-          if (t) this.flip(d, t);
-          else if (d.raw.length) this.place(d);
-          else { const any = this.nearestReady(d, g.p); if (any) this.flip(d, any); }
+          const t = this.h && this.h.level > 0.2 ? this.nearest(d, g.p, 0.8) : null;
+          if (t && (!t.userData.flipped || !d.raw.length)) this.flip(d, t);
+          else if (d.raw.length) this.place(d, ui);
         });
       },
-      async skip(d) {
-        this.fast = true;
-        while (d.raw.length) { this.place(d); await wait(130); }
+      // Before the heat starts: lays all four on. Then the cook flips and takes them off.
+      async skip(d, ui) {
+        this.autoFlip = true;
+        while (d.raw.length && !this.taken) { this.place(d, ui); await wait(130); }
       },
       end(d) { d.k.tickers.delete(this.tick); }
     },
     {
       title: 'Cook the filling',
-      hint: 'Stir in circles',
-      async start(d) {
+      hint: 'Pick what goes in the pan, as much as you like',
+      async start(d, ui) {
         const { k } = d;
-        d.stir = 0;
+        this.h = null;
+        this.objs = [];
         this.last = null;
-        this.cooked = false;
+        this.stirred = 0;
+        this.taken = false;
+        this.spilled = false;
+        this.angle = 0.6;
+        d.mix = [];
+        d.panMats = TM.panMats();
         k.fly(d.comal, V(5.5, 0, -1.2), 600, 0.4).then(() => { d.comal.visible = false; });
         d.skillet = TM.skillet();
         d.skillet.position.copy(SKILLET);
         d.skillet.rotation.y = 0.5;
-        d.mince = TM.mince();
+        d.mince = new THREE.Group();
+        d.mince.userData.bits = new THREE.Group();
+        d.mince.add(d.mince.userData.bits);
         d.skillet.add(d.mince);
         d.spoon = TM.spoon();
         d.skillet.scale.setScalar(0.001);
         k.stage.add(d.skillet);
-        this.angle = 0.6;
         this.placeSpoon(d);
         d.skillet.add(d.spoon);
+        this.amt = ui.amount({ label: 'In the pan', ideal: PAN_OK });
+        ui.choices(FILL_CHIPS, (id) => this.add(d, id, ui));
         await pop(k, d.skillet, 1, 480);
       },
-      // The spoon rides round the pan with your finger, its handle leaning out.
+      // A handful drops into the pan. The first one starts it cooking.
+      async add(d, kind, ui) {
+        if (this.taken) return;
+        const { k } = d;
+        d.mix.push(kind);
+        const n = d.mix.length;
+        this.amt.set(n * HANDFUL);
+        if (!this.h) this.cook(d, ui);
+        const crowd = Math.min(1.3, n * HANDFUL);
+        for (let i = 0; i < 16; i++) {
+          const b = TM.bit(kind, d.panMats, i);
+          const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.9;
+          // A crowded pan piles up; past full, some go over the side.
+          const over = crowd > 1 && Math.random() < (crowd - 1) * 0.8;
+          const to = over ? V(Math.cos(a) * 1.35, -0.1, Math.sin(a) * 1.35) : V(Math.cos(a) * r, 0.08 + Math.random() * 0.1 + crowd * 0.12 * Math.random(), Math.sin(a) * r);
+          b.position.set(to.x * 0.3, 1.4, to.z * 0.3);
+          d.mince.userData.bits.add(b);
+          k.fly(b, to, 380 + Math.random() * 200, 0.3);
+          if (over) { this.spilled = true; d.k.tween(400, () => {}).then(() => { k.stage.attach(b); b.position.y = 0.04; }); }
+        }
+        ui.hint(n * HANDFUL > PAN_OK[1] ? 'That is a full pan. Stir, and take it off when it is done' : 'Add more, or stir in circles');
+      },
+      async cook(d, ui) {
+        this.h = ui.heat({
+          food: 'filling', kind: 'burn', ruin: 'burnt', cookS: 6, goodS: 3.5, overS: 2.5, objects: this.objs, action: 'Take it off the heat',
+          look: (x) => { TM.charMats(d.panMats, x); d.fillChar = x; }
+        });
+        d.k.tickers.add(this.tick = (dt) => {
+          const h = this.h;
+          if (h.level < 1) { TM.cookMats(d.panMats, Math.min(1, h.level)); for (const b of d.mince.userData.bits.children) b.scale.setScalar(b.userData.big * (1 - 0.3 * Math.min(1, h.level))); }
+          else if (!this.objs.length) this.objs.push(d.mince);
+          steamy(d.k, V(SKILLET.x, 0.4, SKILLET.z), 1.4, 0.6, dt * (1 + Math.min(1, h.level) * 4));
+        });
+        const how = await this.h.done;
+        this.taken = true;
+        d.k.tickers.delete(this.tick);
+        ui.choicesDone();
+        d.fillChar = how === 'over' ? 0.35 : 0;
+        if (how === 'over') ui.flaw('Filling a bit charred');
+        if (this.spilled) ui.flaw('Pan too full: some went over the side');
+        else if (this.amt.verdict() === 'much') ui.flaw('Pan too full: it stewed instead of browning');
+        if (this.stirred < Math.PI * 2) ui.flaw('Hardly stirred: cooked unevenly');
+        this.amt.done();
+        for (let i = 0; i < 6; i++) d.k.puff(V(SKILLET.x, 0.5, SKILLET.z), 1.4, 0.8);
+        await wait(300);
+        ui.next();
+      },
       placeSpoon(d) {
         const a = this.angle - d.skillet.rotation.y;
         d.spoon.position.set(Math.cos(a) * 0.5, 0.16, Math.sin(a) * 0.5);
         d.spoon.rotation.y = -a;
       },
       angleAt(d, e) { const p = d.k.point(e, 0.3); return Math.atan2(p.z - SKILLET.z, p.x - SKILLET.x); },
-      apply(d, ui, da) {
-        const t = Math.min(1, d.stir);
-        ui.progress(t);
-        TM.cookMince(d.mince, t);
-        d.mince.userData.bits.rotation.y -= da * 0.8;
-        this.angle += da;
-        this.placeSpoon(d);
-        steamy(d.k, V(SKILLET.x, 0.4, SKILLET.z), 1.4, 0.6, 0.12 + t * 0.3);
-        if (t >= 1 && !this.cooked) {
-          this.cooked = true;
-          for (let i = 0; i < 8; i++) d.k.puff(V(SKILLET.x, 0.5, SKILLET.z), 1.5, 0.9);
-          ui.next();
-        }
-      },
       down(d, e) { this.last = this.angleAt(d, e); },
-      move(d, e, ui) {
-        if (this.last == null || this.cooked) return;
+      move(d, e) {
+        if (this.last == null || this.taken) return;
         const a = this.angleAt(d, e);
         let da = a - this.last;
         if (da > Math.PI) da -= Math.PI * 2;
         if (da < -Math.PI) da += Math.PI * 2;
         this.last = a;
-        d.stir += Math.abs(da) / (Math.PI * 2 * 2.5);
-        this.apply(d, ui, da);
+        if (this.h) this.stirred += Math.abs(da);
+        d.mince.userData.bits.rotation.y -= da * 0.8;
+        this.angle += da;
+        this.placeSpoon(d);
       },
       up() { this.last = null; },
+      flick(d, v) { if (this.h && this.h.level >= 1 && v.vy < -500) this.h.takeOff(); },
+      // Before the heat starts: beef, onion and peppers go in, and it gets a good stir as it cooks.
       async skip(d, ui) {
-        const from = d.stir;
-        let prev = 0;
-        await d.k.tween(1100, (e) => {
-          d.stir = from + (1 - from) * e;
-          this.apply(d, ui, (e - prev) * Math.PI * 4);
-          prev = e;
-        });
+        if (this.h) return;
+        for (const kind of ['beef', 'beef', 'onion', 'peppers']) { this.add(d, kind, ui); await wait(150); }
+        this.stirred = Math.PI * 4;
+      },
+      end(d) { d.k.tickers.delete(this.tick); this.last = null; }
+    },
+    {
+      title: 'Spoon it in',
+      hint: 'Tap a tortilla to spoon filling on. Swipe up when they are full',
+      async start(d, ui) {
+        const { k } = d;
+        this.drag = null;
+        this.done = false;
+        this.ready = false;
+        this.amt = ui.amount({ label: 'Filling', ideal: SPOON_OK });
+        k.fly(d.skillet, SKILLET_FRONT, 600, 0.3);
+        k.tween(600, (e) => d.skillet.scale.setScalar(1 - 0.38 * e));
+        k.fly(d.warmer, V(5.5, 0, WARM.z), 700, 0.4).then(() => { d.warmer.visible = false; });
+        // The warm tortillas are laid out in a row, each with its (empty) filling.
+        await Promise.all(d.warm.map(async (t, i) => {
+          await wait(i * 90);
+          t.userData.slot = i;
+          const f = TM.filling(d.mix, d.fillChar);
+          TM.setFill(f, 0, 0);
+          t.add(f);
+          t.userData.filled = f;
+          t.userData.fill = 0;
+          d.tacos[i] = t;
+          k.tween(500, (e) => t.scale.setScalar(1 - 0.25 * e));
+          await k.fly(t, FLAT[i], 500, 0.5);
+        }));
+        this.ready = true;
+      },
+      nearest(d, e) {
+        const p = d.k.point(e, 0.05);
+        let best = null, bd = 0.7;
+        for (const t of d.tacos) { const dist = flat(p, t.position); if (dist < bd) { bd = dist; best = t; } }
+        return best;
+      },
+      async spoon(d, t, ui) {
+        const { k } = d;
+        const u = t.userData;
+        u.fill += SPOONFUL;
+        this.amt.set(u.fill);
+        const s = d.spoon;
+        k.tween(260, (e) => { s.position.y = 0.16 + Math.sin(Math.PI * e) * 0.25; });
+        const bits = d.mince.userData.bits.children.filter((b) => b.visible);
+        bits.slice(0, 6).forEach((b) => { b.visible = false; });
+        const blob = TM.filling(d.mix, d.fillChar);
+        TM.setFill(blob, 0.3, 0);
+        blob.position.set(SKILLET_FRONT.x, 0.55, SKILLET_FRONT.z);
+        k.stage.add(blob);
+        await k.fly(blob, t.position.clone(), 380, 0.9);
+        k.stage.remove(blob);
+        TM.setFill(u.filled, u.fill, 0);
+        // Past the edge, it starts running off the tortilla.
+        if (u.fill > SPILL && !u.over) { u.over = true; k.puff(V(t.position.x, 0.3, t.position.z), 0.4, 0.35); }
+        d.k.puff(V(t.position.x, 0.25, t.position.z), 0.3, 0.3);
+      },
+      finish(d, ui) {
+        if (this.done || !this.ready) return;
+        if (!d.tacos.some((t) => t.userData.fill > 0)) { ui.hint('Spoon some filling on first'); return; }
+        this.done = true;
+        const empty = d.tacos.filter((t) => !t.userData.fill).length;
+        if (empty) ui.flaw(empty === 1 ? 'One taco is empty' : 'Some tacos are empty');
+        else if (d.tacos.some((t) => t.userData.fill < SPOON_OK[0])) ui.flaw('A bit stingy on filling');
+        ui.next();
+      },
+      down(d, e) { this.drag = { y: e.clientY, x: e.clientX, used: false }; },
+      move(d, e, ui) { if (this.drag && !this.drag.used && this.drag.y - e.clientY > 60) { this.drag.used = true; this.finish(d, ui); } },
+      up(d, e, ui) {
+        const g = this.drag;
+        this.drag = null;
+        if (!g || g.used || !this.ready || this.done) return;
+        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 16) return;
+        const t = this.nearest(d, e);
+        if (t) this.spoon(d, t, ui);
+      },
+      flick(d, v, ui) { if (v.vy < -400) this.finish(d, ui); },
+      async skip(d, ui) {
+        while (!this.ready) await wait(60);
+        for (const t of d.tacos) while (t.userData.fill < 0.5) { this.spoon(d, t, ui); await wait(120); }
+        await wait(500);
+        this.finish(d, ui);
       }
     },
     {
@@ -289,10 +430,8 @@ export const tacos = {
         this.g = null;
         this.cur = null;
         this.two = false;
-        k.fly(d.skillet, SKILLET_BACK, 600, 0.3);
-        k.tween(600, (e) => d.skillet.scale.setScalar(1 - 0.38 * e));
-        k.fly(d.warmer, WARM_BACK, 600, 0.3);
-        d.warm.forEach((t, i) => k.fly(t, V(WARM_BACK.x, 0.13 + i * 0.035, WARM_BACK.z), 600, 0.3));
+        this.broken = false;
+        k.fly(d.skillet, V(-5.5, 0, SKILLET_FRONT.z), 600, 0.3).then(() => { d.skillet.visible = false; });
         d.holder = TM.holder();
         d.holder.position.copy(HOLDER);
         d.holder.scale.setScalar(0.001);
@@ -300,170 +439,150 @@ export const tacos = {
         await pop(k, d.holder, 1, 500);
         this.lift(d);
       },
-      // The next tortilla floats flat above its slot, waiting to be pinched into a shell.
+      // The next tortilla floats up above its slot, waiting to be pinched into a shell.
       async lift(d) {
-        if (d.folded >= 4 || this.cur) return;
-        const i = d.folded++;
-        const t = d.warm.pop();
-        t.userData.slot = i;
+        if (d.folded >= 4 || this.cur || this.broken) return;
+        const t = d.tacos[d.folded++];
         t.userData.f = 0;
-        d.tacos[i] = t;
         this.cur = t;
         t.userData.lifting = true;
-        await d.k.fly(t, slotPos(i).add(V(0, 0.55, 0.15)), 520, 0.6);
+        d.k.tween(520, (e) => t.scale.setScalar(0.75 + 0.25 * e));
+        await d.k.fly(t, slotPos(t.userData.slot).add(V(0, 0.55, 0.15)), 520, 0.6);
         t.userData.lifting = false;
       },
-      // Fold the waiting one the rest of the way and set it down in its slot.
+      shape(t, f) {
+        TM.fold(t, f);
+        TM.setFill(t.userData.filled, t.userData.fill, f);
+      },
+      // Bits fall out of the shell onto the holder.
+      spill(d, t, n) {
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const b = TM.bit(d.mix[i % d.mix.length], d.panMats, i);
+          b.position.copy(t.position).add(V(0, 0.4, 0));
+          d.k.stage.add(b);
+          out.push(b);
+          const a = Math.random() * Math.PI * 2, r = 0.3 + Math.random() * 0.5;
+          d.k.fly(b, V(t.position.x + Math.cos(a) * r, 0.13, t.position.z + Math.sin(a) * r * 0.6), 380 + Math.random() * 200, 0.5);
+        }
+        return out;
+      },
       async land(d, t, ui) {
-        if (t.userData.landing) return;
+        if (t.userData.landing || this.broken) return;
         t.userData.landing = true;
         if (this.cur === t) this.cur = null;
         while (t.userData.lifting) await wait(30);
-        const f0 = t.userData.f;
-        d.k.tween(420, (e) => TM.fold(t, f0 + (1 - f0) * e), ease.back);
-        await d.k.fly(t, slotPos(t.userData.slot), 420, 0.2);
-        TM.fold(t, 1);
+        const u = t.userData;
+        const f0 = u.f;
+        // Far too full: it tears open as it folds.
+        if (u.fill > SPLIT) {
+          this.broken = true;
+          await d.k.tween(300, (e) => this.shape(t, f0 + (0.75 - f0) * e));
+          const out = this.spill(d, t, 22);
+          for (let i = 0; i < 4; i++) d.k.puff(V(t.position.x, 0.6, t.position.z), 0.6, 0.5);
+          await d.k.tween(350, (e) => this.shape(t, 0.75 - 0.5 * e), ease.out);
+          ui.ruin({ title: 'The taco split open', hint: 'Too much filling to fold. Throw it in the bin and start again', objects: [...d.tacos, ...out] });
+          return;
+        }
+        d.k.tween(420, (e) => this.shape(t, f0 + (1 - f0) * e), ease.back);
+        await d.k.fly(t, slotPos(u.slot), 420, 0.2);
+        this.shape(t, 1);
         d.k.puff(V(t.position.x, 0.5, t.position.z), 0.4, 0.4);
+        // Over-toasted tortillas crack, and crumbs fall off.
+        if (d.tortOver) for (let i = 0; i < 6; i++) {
+          const c = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.015, 0.04), t.userData.mat);
+          c.position.copy(t.position).add(V((Math.random() - 0.5) * 0.3, 0.5, (Math.random() - 0.5) * 0.8));
+          d.k.stage.add(c);
+          d.k.fly(c, V(c.position.x + (Math.random() - 0.5) * 0.5, 0.12, c.position.z + 0.3), 400, 0.2);
+        }
+        if (u.fill > SPILL) {
+          // Overfilled: some filling falls out, the rest stays put.
+          this.spill(d, t, 10);
+          ui.flaw('Overfilled: filling spilled out when folded');
+          TM.setFill(u.filled, 1.0, 1);
+        } else if (u.fill > SPOON_OK[1]) {
+          u.drips = true;
+          ui.flaw('Very full: they drip when you eat them');
+        }
         this.landed++;
-        ui.progress(this.landed / 4);
         if (this.landed === 4) ui.next();
         else this.lift(d);
       },
-      // One pinch folds one shell: a pinch that is still going after a shell lands does not
-      // carry on into the next tortilla.
       twoDown() { this.two = true; this.spent = false; },
       twoUp() { this.two = false; },
-      // Fingers closing fold it; once it is nearly shut it drops into the stand.
       pinch(d, ratio, ui) {
         const t = this.cur;
         if (!t || this.spent || t.userData.lifting || t.userData.landing) return;
         if (ratio < 1) t.userData.f = Math.min(1, t.userData.f + (1 - ratio) * 1.6);
-        TM.fold(t, t.userData.f);
-        ui.progress((this.landed + t.userData.f * 0.9) / 4);
+        this.shape(t, t.userData.f);
         if (t.userData.f >= 0.85) { this.spent = true; this.land(d, t, ui); }
       },
       down(d, e) { this.g = { x: e.clientX, y: e.clientY }; },
       up(d, e, ui) {
         if (!this.g) return;
         this.g = null;
-        // A second finger landing also lifts the first: only a real tap folds by itself.
         after(() => { if (!this.two && this.cur) this.land(d, this.cur, ui); });
       },
       async skip(d, ui) {
-        while (this.landed < 4) {
+        while (this.landed < 4 && !this.broken) {
           if (this.cur) await this.land(d, this.cur, ui);
           else await wait(60);
         }
       }
     },
     {
-      title: 'Spoon it in',
-      hint: 'Tap each taco',
-      start(d) { this.filled = 0; },
-      nearest(d, e, list, max = 1.3) {
-        const p = d.k.point(e, 0.3);
-        let best = null, bd = max;
-        for (const t of list) { const dist = flat(p, t.position); if (dist < bd) { bd = dist; best = t; } }
-        return best;
-      },
-      async fill(d, t, ui) {
-        t.userData.filling = true;
-        const f = TM.filling();
-        const from = d.skillet.position;
-        f.position.set(from.x, 0.55, from.z);
-        f.scale.setScalar(0.5);
-        d.k.stage.add(f);
-        // The spoon dips into the pan and the pan gets a little emptier.
-        const s = d.spoon;
-        d.k.tween(260, (e) => { s.position.y = 0.16 + Math.sin(Math.PI * e) * 0.25; });
-        const bits = d.mince.userData.bits.children.filter((b) => b.visible);
-        bits.slice(0, Math.ceil(bits.length / (5 - this.filled))).forEach((b, j) => { if (j % 2 === 0 || this.filled === 3) b.visible = false; });
-        d.k.tween(460, (e) => f.scale.setScalar(0.5 + 0.5 * e), ease.back);
-        await d.k.fly(f, V(t.position.x, t.position.y, t.position.z), 460, 1.0);
-        t.add(f);
-        f.position.set(0, 0, 0);
-        t.userData.filled = f;
-        d.k.puff(V(t.position.x, 0.5, t.position.z), 0.3, 0.4);
-        this.filled++;
-        ui.progress(this.filled / 4);
-        if (this.filled === 4) ui.next();
-      },
-      down(d, e, ui) {
-        const t = this.nearest(d, e, d.tacos.filter((x) => !x.userData.filling));
-        if (t) this.fill(d, t, ui);
-      },
-      async skip(d, ui) {
-        for (const t of d.tacos.filter((x) => !x.userData.filling)) { this.fill(d, t, ui); await wait(160); }
-      }
-    },
-    {
       title: 'Add the toppings',
-      hint: 'Drag across the tacos to sprinkle',
-      hintTilt: 'Shake the phone to sprinkle, or drag across',
-      async start(d) {
+      hint: 'Pick toppings below, as many as you like. Tap the lime when done',
+      async start(d, ui) {
         const { k } = d;
-        this.phase = 'sprinkle';
         this.g = null;
-        this.n = 0;
         this.done = false;
-        k.fly(d.skillet, V(-5.5, 0, -1.8), 600, 0.3).then(() => { d.skillet.visible = false; });
-        k.fly(d.warmer, V(5.5, 0, -1.6), 600, 0.3).then(() => { d.warmer.visible = false; });
-        d.bowls = {};
-        for (const [kind, at] of Object.entries(BOWLS)) {
-          const b = TM.smallBowl();
-          b.add(TM.bowlFill(kind));
-          b.position.copy(at);
-          b.scale.setScalar(0.001);
-          k.stage.add(b);
-          d.bowls[kind] = b;
-          pop(k, b, 1, 420);
-          await wait(80);
-        }
+        this.fell = false;
+        this.pick = null;
+        this.amt = ui.amount({ label: 'Toppings', ideal: TOP_OK });
+        for (const t of d.tacos) { t.userData.toppings = 0; t.userData.tops = []; }
+        d.lime = TM.limeWedge();
+        d.lime.position.copy(LIME);
+        d.lime.rotation.y = -0.4;
+        d.lime.scale.setScalar(0.001);
+        k.stage.add(d.lime);
+        ui.choices(TOP_CHIPS, (id) => { this.pick = id; for (const t of d.tacos) this.pinch(d, t, id, 3, ui); });
+        await pop(k, d.lime, 1.5, 450);
       },
-      progress(d, ui) {
-        const cover = d.tacos.reduce((s, t) => s + Math.min(1, t.userData.toppings / 8), 0) / 4;
-        const salsa = d.tacos.filter((t) => t.userData.salsa).length / 4;
-        ui.progress(cover * 0.6 + salsa * 0.4);
-        if (this.phase === 'sprinkle' && cover >= 1) {
-          this.phase = 'tap';
-          ui.hint('Tap each taco for tomato and avocado');
-        }
-        if (salsa >= 1 && !this.done) { this.done = true; ui.next(); }
+      meter() {
+        const avg = this.d.tacos.reduce((s, t) => s + t.userData.toppings, 0) / 4;
+        this.amt.set(avg / TOP_PIECES);
       },
-      // One shred falls from above the finger into the taco under it.
-      async sprinkle(d, t, from, ui) {
+      // A few pieces fall into a taco. Piled past the top, they tumble off onto the holder.
+      pinch(d, t, kind, n, ui) {
+        this.d = d;
         const u = t.userData;
-        if (u.toppings >= 14) return;
-        const n = u.toppings++;
-        const kind = this.n++ % 2 ? 'cheese' : 'lettuce';
-        const s = TM.shred(kind);
-        s.position.copy(from);
-        d.k.stage.add(s);
-        this.progress(d, ui);
-        const local = topSpot(n);
-        await d.k.fly(s, t.position.clone().add(local), 300 + Math.random() * 120, 0.05, easeIn);
-        t.attach(s);
-      },
-      async salsa(d, t, ui) {
-        t.userData.salsa = true;
-        const jobs = [];
-        for (let j = 0; j < 4; j++) {
-          const kind = j % 2 ? 'avocado' : 'tomato';
-          const c = TM.dice(kind);
-          const b = d.bowls[kind].position;
-          c.position.set(b.x, 0.4, b.z);
-          d.k.stage.add(c);
-          jobs.push(d.k.fly(c, t.position.clone().add(topSpot(j + 3, 0.06)), 480, 0.9).then(() => t.attach(c)));
-          await wait(70);
+        for (let j = 0; j < n; j++) {
+          const m = u.toppings++;
+          const p = TM.topping(kind);
+          p.position.set(t.position.x + (Math.random() - 0.5) * 0.3, 1.3 + Math.random() * 0.3, t.position.z + (Math.random() - 0.5) * 0.4);
+          d.k.stage.add(p);
+          const high = m / TOP_PIECES;
+          const falls = high > TOP_FALL && Math.random() < 0.6;
+          if (falls) {
+            this.fell = true;
+            d.k.fly(p, V(t.position.x + (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.2), 0.14, t.position.z + (Math.random() - 0.5) * 0.9), 420 + Math.random() * 120, 0.05, easeIn);
+          } else {
+            const local = topSpot(m, Math.min(0.25, Math.max(0, high - 0.6) * 0.25) + Math.max(0, u.fill - 0.6) * 0.08);
+            d.k.fly(p, t.position.clone().add(local), 320 + Math.random() * 120, 0.05, easeIn).then(() => t.attach(p));
+            u.tops.push(kind);
+          }
         }
-        await Promise.all(jobs);
-        this.progress(d, ui);
+        this.meter();
       },
-      // A shake rains lettuce and cheese on every taco; harder shakes drop more.
-      shake(d, strength, ui) {
-        if (this.phase !== 'sprinkle') return;
-        const n = Math.max(1, Math.round(strength * 1.5));
-        for (const t of d.tacos) for (let j = 0; j < n; j++) this.sprinkle(d, t, V(t.position.x + (Math.random() - 0.5) * 0.3, 1.3 + Math.random() * 0.3, t.position.z + (Math.random() - 0.5) * 0.5), ui);
+      finish(d, ui) {
+        if (this.done) return;
+        this.done = true;
+        ui.choicesDone();
+        const v = this.amt.verdict();
+        if (this.fell) ui.flaw('Piled too high: toppings fell off');
+        else if (v === 'little') ui.flaw('Not many toppings: a bit plain');
+        ui.next();
       },
       nearestX(d, p) {
         let best = null, bd = 0.7;
@@ -472,47 +591,37 @@ export const tacos = {
         return best;
       },
       down(d, e) { this.g = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false }; },
+      // Dragging across the tacos sprinkles the last picked topping.
       move(d, e, ui) {
         const g = this.g;
         if (!g) return;
         if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 10) g.moved = true;
-        if (this.phase !== 'sprinkle') return;
-        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 12) return;
+        if (!this.pick || Math.hypot(e.clientX - g.x, e.clientY - g.y) < 14) return;
         g.x = e.clientX; g.y = e.clientY;
-        const p = d.k.point(e, 0.4);
-        const t = this.nearestX(d, p);
-        if (t) this.sprinkle(d, t, V(p.x + (Math.random() - 0.5) * 0.2, 1.1, t.position.z + (Math.random() - 0.5) * 0.4), ui);
+        const t = this.nearestX(d, d.k.point(e, 0.4));
+        if (t) this.pinch(d, t, this.pick, 1, ui);
       },
       up(d, e, ui) {
         const g = this.g;
         this.g = null;
         if (!g || g.moved) return;
-        const p = d.k.point(e, 0.4);
-        if (this.phase === 'sprinkle') {
-          const t = this.nearestX(d, p);
-          if (t) for (let j = 0; j < 3; j++) this.sprinkle(d, t, V(t.position.x + (Math.random() - 0.5) * 0.2, 1.1, t.position.z), ui);
-        } else if (this.phase === 'tap') {
-          let best = null, bd = 1.3;
-          for (const t of d.tacos.filter((x) => !x.userData.salsa)) { const dist = flat(p, t.position); if (dist < bd) { bd = dist; best = t; } }
-          if (best) this.salsa(d, best, ui);
-        }
+        const p = d.k.point(e, 0.2);
+        if (flat(p, LIME) < 0.7) return this.finish(d, ui);
+        const t = this.nearestX(d, d.k.point(e, 0.4));
+        if (t && this.pick) this.pinch(d, t, this.pick, 2, ui);
       },
+      shake(d, strength, ui) { if (this.pick) for (const t of d.tacos) this.pinch(d, t, this.pick, Math.max(1, Math.round(strength)), ui); },
       async skip(d, ui) {
-        this.g = null;
-        if (this.phase === 'sprinkle') {
-          for (let pass = 0; pass < 8; pass++) {
-            for (const t of d.tacos) if (t.userData.toppings < 8) this.sprinkle(d, t, V(t.position.x, 1.1, t.position.z), ui);
-            await wait(70);
-          }
-          await wait(450);
-        }
-        for (const t of d.tacos.filter((x) => !x.userData.salsa)) { this.salsa(d, t, ui); await wait(150); }
+        if (this.done) return;
+        for (const kind of ['lettuce', 'cheese', 'tomato']) { for (const t of d.tacos) this.pinch(d, t, kind, 3, ui); await wait(250); }
+        await wait(500);
+        this.finish(d, ui);
       }
     },
     {
       title: 'Squeeze the lime',
-      hint: 'Twist two fingers to squeeze, or press and hold',
-      async start(d) {
+      hint: 'Press and hold, or twist two fingers, to squeeze. Tap when it is enough',
+      async start(d, ui) {
         const { k } = d;
         this.held = false;
         this.p = 0;
@@ -523,35 +632,42 @@ export const tacos = {
         this.spin = 0;
         this.two = false;
         this.twistAt = 0;
-        Object.values(d.bowls).forEach((b, i) => k.fly(b, V(b.position.x * 3, 0, -5), 600 + i * 60, 0.4).then(() => { b.visible = false; }));
-        d.lime = TM.limeWedge();
-        d.lime.position.copy(LIME);
-        d.lime.rotation.y = -0.4;
-        d.lime.scale.setScalar(0.001);
-        k.stage.add(d.lime);
-        await pop(k, d.lime, 1.5, 450);
+        this.tick = null;
+        this.amt = ui.amount({ label: 'Lime', ideal: LIME_OK });
         this.ready = true;
         k.tickers.add(this.tick = (dt) => this.squeeze(d, dt));
       },
-      // Held: the lime rises over the row and moves along it, dripping on each taco in turn.
+      // Held: the lime rises over the row and moves back and forth along it, dripping.
       squeeze(d, dt) {
         const twisting = performance.now() - this.twistAt < 600;
-        const on = this.held || twisting;
+        const on = (this.held && performance.now() - this.downAt > 150) || twisting;
         this.lift += ((on ? 1 : 0) - this.lift) * Math.min(1, dt * 6);
-        const x = -1.5 + 3.0 * this.p;
+        const sweep = (this.p / 0.5) % 2;
+        const x = -1.5 + 3.0 * (sweep < 1 ? sweep : 2 - sweep);
         const over = V(x, 1.35, HOLDER.z + 0.05);
         d.lime.position.lerpVectors(LIME, over, this.lift);
         d.lime.rotation.x = -0.6 * this.lift;
         d.lime.rotation.y = -0.4 + this.spin;
         const pinch = on && this.lift > 0.7 ? 0.82 + Math.sin(performance.now() / 90) * 0.05 : 1;
         d.lime.scale.set(1.5, 1.5 * pinch, 1.5);
-        if (this.held && this.lift > 0.8 && this.p < 1) this.p = Math.min(1, this.p + dt / 2.4);
-        if (on && this.lift > 0.8 && !this.finished) {
-          this.ui.progress(this.p);
+        if (this.finished) return;
+        if (this.held && on && this.lift > 0.8) this.p += dt / 3;
+        if (on && this.lift > 0.8) {
+          this.amt.set(this.p);
           this.drip += dt;
           if (this.drip > 0.07) { this.drip = 0; this.dropFrom(d, d.lime.position); }
         }
-        if (this.p >= 1) this.finish(d);
+        // Too much juice pools in the holder.
+        if (this.p > LIME_OK[1]) {
+          if (!d.juice) {
+            d.juice = TM.pool();
+            d.juice.position.set(HOLDER.x, 0.105, HOLDER.z + 0.25);
+            d.juice.scale.set(0.001, 1, 0.001);
+            d.k.stage.add(d.juice);
+          }
+          const s = Math.min(1.8, (this.p - LIME_OK[1]) * 4);
+          d.juice.scale.set(s, 1, s * 0.3);
+        }
       },
       async dropFrom(d, at) {
         const dr = TM.drop();
@@ -563,35 +679,43 @@ export const tacos = {
         d.k.stage.remove(dr);
         dr.geometry.dispose();
       },
-      async finish(d) {
+      async finish(d, ui) {
         if (this.finished) return;
         this.finished = true;
         this.held = false;
+        if (this.amt.verdict() === 'much') ui.flaw('Too much lime: a bit sour');
+        this.amt.done();
         await wait(350);
         d.k.tickers.delete(this.tick);
         d.lime.scale.setScalar(1.5);
         await d.k.fly(d.lime, LIME, 450, 0.4);
         d.lime.rotation.set(0, -0.4, 0);
-        this.ui.next();
+        ui.next();
       },
-      // Each twist wrings the lime: about one full turn of the fingers squeezes it dry.
       twist(d, da) {
         if (!this.ready || this.finished) return;
         this.twistAt = performance.now();
         this.spin += da;
-        this.p = Math.min(1, this.p + Math.abs(da) / (Math.PI * 1.6) * Math.max(0.3, this.lift));
-        this.ui.progress(this.p);
-        if (this.p >= 1) this.finish(d);
+        this.p += Math.abs(da) / (Math.PI * 3) * Math.max(0.3, this.lift);
+        this.amt.set(this.p);
       },
-      twoDown() { this.held = false; this.two = true; },
+      twoDown() { this.held = false; this.two = true; this.twisted = true; },
       twoUp() { this.two = false; },
-      down() { if (this.ready && !this.two) this.held = true; },
-      up() { this.held = false; },
-      async skip() {
+      down() { if (this.ready && !this.two) { this.held = true; this.downAt = performance.now(); this.pressFrom = this.p; this.twisted = false; } },
+      // A press that squeezed nothing is a tap: that's enough.
+      up(d, e, ui) {
+        this.held = false;
+        if (!this.twisted && this.pressFrom != null && this.p - this.pressFrom < 0.005) after(() => { if (!this.two && !this.twisted) this.finish(d, ui); });
+      },
+      async skip(d, ui) {
         while (!this.ready) await wait(50);
         this.held = true;
+        this.downAt = 0;
+        while (this.p < 0.5 && !this.finished) await wait(30);
+        this.held = false;
+        this.finish(d, ui);
       },
-      end(d) { this.held = false; d.k.tickers.delete(this.tick); }
+      end(d) { this.held = false; if (this.tick) d.k.tickers.delete(this.tick); }
     }
   ],
 
@@ -696,6 +820,15 @@ export const tacos = {
     k.tween(320, (e) => { t.rotation.x = -0.35 * e; });
     await k.fly(t, V(home.x, 0.9, home.z + 0.3), 320, 0.1);
     await k.fly(t, mouth, 380, 0.2, easeIn);
+    // Very full ones drip down your hand.
+    if (u.drips) {
+      for (let i = 0; i < 4; i++) {
+        const b = TM.bit(d.mix[i % d.mix.length], d.panMats, i);
+        b.position.copy(mouth).add(V((Math.random() - 0.5) * 0.3, -0.25, -0.2));
+        k.stage.add(b);
+        k.fly(b, V(home.x + (Math.random() - 0.5) * 0.6, 0.12, home.z + 0.5 + Math.random() * 0.4), 450, 0);
+      }
+    }
     if (u.bites >= 2) {
       u.eaten = true;
       t.visible = false;

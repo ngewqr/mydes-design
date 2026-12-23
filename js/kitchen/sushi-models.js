@@ -10,6 +10,10 @@ export const S = {
   salmon: 0xF2875A,
   cucumber: 0x4F8A35,
   avocado: 0xC3D266,
+  tuna: 0xB8283A,
+  crab: 0xE0503A,
+  egg: 0xF4C64A,
+  rawRice: 0xE4DED0,
   wasabi: 0x96B947,
   ginger: 0xF3B7B0,
   soy: 0x2B140B,
@@ -70,30 +74,52 @@ export const riceTexture = () => riceTex || (riceTex = canvasTexture(256, 256, (
   grains(g, 0, 0, w, h, 1400, 1.1);
 }));
 
-// The cut face of a roll: nori ring, rice, and salmon, cucumber and avocado in the middle.
-let capTex = null;
-const capTexture = () => capTex || (capTex = canvasTexture(256, 256, (g, w, h) => {
-  const c = w / 2;
-  g.fillStyle = '#1E2A1C'; g.beginPath(); g.arc(c, c, 128, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#F8F5EC'; g.beginPath(); g.arc(c, c, 115, 0, Math.PI * 2); g.fill();
-  g.save(); g.beginPath(); g.arc(c, c, 115, 0, Math.PI * 2); g.clip();
-  grains(g, 0, 0, w, h, 700, 1.6);
-  g.restore();
-  // A thin dark line where the nori turns over inside the roll.
-  g.strokeStyle = 'rgba(30,42,28,0.55)'; g.lineWidth = 3;
-  g.beginPath(); g.arc(c + 4, c + 2, 62, 0.6, 2.4); g.stroke();
-  const blob = (x, y, rx, ry, rot, fill, edge) => {
-    g.save(); g.translate(x, y); g.rotate(rot);
-    g.fillStyle = fill; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill();
-    if (edge) { g.strokeStyle = edge; g.lineWidth = 5; g.stroke(); }
+// The cut face of a roll: nori ring, rice, and whatever fillings went in, in the middle.
+// o.kinds lists the filling strips; mushy rice is greyer and glossy, hard rice is sparse and
+// pale, scorched rice has brown flecks.
+const capCache = new Map();
+const DEFAULT_KINDS = ['salmon', 'cucumber', 'avocado'];
+function capTexture(o = {}) {
+  const kinds = o.kinds || DEFAULT_KINDS;
+  const key = [kinds.join(','), o.mushy ? 1 : 0, o.hard ? 1 : 0, o.scorched ? 1 : 0].join('|');
+  if (capCache.has(key)) return capCache.get(key);
+  const tex = canvasTexture(256, 256, (g, w, h) => {
+    const c = w / 2;
+    g.fillStyle = '#1E2A1C'; g.beginPath(); g.arc(c, c, 128, 0, Math.PI * 2); g.fill();
+    g.fillStyle = o.mushy ? '#E6E2D6' : o.hard ? '#F1EEE4' : '#F8F5EC';
+    g.beginPath(); g.arc(c, c, 115, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(c, c, 115, 0, Math.PI * 2); g.clip();
+    grains(g, 0, 0, w, h, o.hard ? 420 : 700, o.mushy ? 2.0 : o.hard ? 1.2 : 1.6);
+    if (o.mushy) { g.fillStyle = 'rgba(200,196,182,0.35)'; g.fillRect(0, 0, w, h); }
+    if (o.scorched) for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(150,95,40,${0.25 + Math.random() * 0.35})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 1.5 + Math.random() * 3, 0, Math.PI * 2); g.fill(); }
     g.restore();
-  };
-  blob(c - 20, c - 12, 30, 22, 0.4, '#F2875A');
-  g.strokeStyle = 'rgba(255,235,220,0.8)'; g.lineWidth = 2.5;
-  for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(c - 44 + i * 6, c - 30 + i * 14); g.lineTo(c + 2 + i * 6, c - 4 + i * 14); g.stroke(); }
-  blob(c + 26, c - 6, 18, 18, 0, '#CFE4A0', '#3E7A2A');
-  blob(c + 2, c + 30, 32, 16, -0.2, '#C7D66A', '#7E9A3A');
-}));
+    g.strokeStyle = 'rgba(30,42,28,0.55)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(c + 4, c + 2, 62, 0.6, 2.4); g.stroke();
+    const blob = (x, y, rx, ry, rot, fill, edge) => {
+      g.save(); g.translate(x, y); g.rotate(rot);
+      g.fillStyle = fill; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill();
+      if (edge) { g.strokeStyle = edge; g.lineWidth = 5; g.stroke(); }
+      g.restore();
+    };
+    // Fillings cluster in the middle; the more strips, the wider the cluster.
+    const n = kinds.length, spread = Math.min(70, 8 + 16 * Math.sqrt(n));
+    kinds.forEach((kind, i) => {
+      const a = i * 2.4, r = n === 1 ? 0 : spread * Math.sqrt((i + 0.5) / n);
+      const x = c + Math.cos(a) * r, y = c + Math.sin(a) * r, rot = a;
+      if (kind === 'salmon') {
+        blob(x, y, 28, 20, rot, '#F2875A');
+        g.strokeStyle = 'rgba(255,235,220,0.8)'; g.lineWidth = 2.5;
+        for (let j = -1; j <= 1; j++) { g.beginPath(); g.moveTo(x - 18 + j * 6, y - 10 + j * 8); g.lineTo(x + 14 + j * 6, y + 6 + j * 8); g.stroke(); }
+      } else if (kind === 'tuna') blob(x, y, 27, 20, rot, '#B8283A', '#8E1C2A');
+      else if (kind === 'cucumber') blob(x, y, 17, 17, 0, '#CFE4A0', '#3E7A2A');
+      else if (kind === 'avocado') blob(x, y, 30, 15, rot, '#C7D66A', '#7E9A3A');
+      else if (kind === 'crab') { blob(x, y, 17, 17, 0, '#FBF4EC'); g.fillStyle = '#E0503A'; g.beginPath(); g.arc(x, y, 17, Math.PI + rot, rot); g.fill(); }
+      else if (kind === 'egg') { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = '#F4C64A'; g.fillRect(-20, -14, 40, 28); g.strokeStyle = '#D9A22E'; g.lineWidth = 3; g.strokeRect(-20, -14, 40, 28); g.restore(); }
+    });
+  });
+  capCache.set(key, tex);
+  return tex;
+}
 
 // ---------- Bamboo mat ----------
 // Slats run along x, like the roll. Each slat carries two bits of string so the binding moves with it.
@@ -168,6 +194,16 @@ export function fillingStrip(kind, clip) {
   let m;
   if (kind === 'salmon') {
     m = new THREE.Mesh(strip(NORI_W - 0.12, 0.085, 0, 0.85, 1), mat(S.salmon, { roughness: 0.45, ...o }));
+  } else if (kind === 'tuna') {
+    m = new THREE.Mesh(strip(NORI_W - 0.12, 0.085, 0, 0.85, 1), mat(S.tuna, { roughness: 0.4, ...o }));
+  } else if (kind === 'crab') {
+    m = new THREE.Group();
+    const white = new THREE.Mesh(strip(NORI_W - 0.14, 0.065, 0, 1, 1), mat(0xFBF4EC, { roughness: 0.5, ...o }));
+    const red = new THREE.Mesh(strip(NORI_W - 0.15, 0.066, 0, 0.55, 1), mat(S.crab, { roughness: 0.45, ...o }));
+    red.position.y = 0.03;
+    m.add(white, red);
+  } else if (kind === 'egg') {
+    m = new THREE.Mesh(new THREE.BoxGeometry(NORI_W - 0.14, 0.12, 0.14), mat(S.egg, { roughness: 0.6, ...o }));
   } else if (kind === 'cucumber') {
     m = new THREE.Mesh(strip(NORI_W - 0.16, 0.06, 0, 1, 1), mat(S.cucumber, { roughness: 0.5, ...o }));
   } else {
@@ -178,7 +214,21 @@ export function fillingStrip(kind, clip) {
 
 export function fillingSource(kind) {
   const g = new THREE.Group();
-  if (kind === 'salmon') {
+  if (kind === 'tuna' || kind === 'egg') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.3), mat(S[kind], { roughness: kind === 'egg' ? 0.6 : 0.4 }));
+    b.position.y = 0.11;
+    g.add(b);
+  } else if (kind === 'crab') {
+    for (let i = 0; i < 2; i++) {
+      const white = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 16), mat(0xFBF4EC, { roughness: 0.5 }));
+      white.rotation.z = Math.PI / 2;
+      white.position.set(0, 0.07, (i - 0.5) * 0.16);
+      const red = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.552, 16, 1, false, 0, Math.PI), mat(S.crab, { roughness: 0.45 }));
+      red.rotation.z = Math.PI / 2;
+      red.position.copy(white.position);
+      g.add(white, red);
+    }
+  } else if (kind === 'salmon') {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.3), mat(S.salmon, { roughness: 0.45 }));
     b.position.y = 0.1;
     g.add(b);
@@ -216,10 +266,10 @@ export function fillingSource(kind) {
 
 // ---------- The roll ----------
 // One piece of the roll, standing up: nori around the side, the cut face on top and bottom.
-export function piece() {
+export function piece(o = {}) {
   const g = new THREE.Group();
   const side = new THREE.Mesh(new THREE.CylinderGeometry(R_LOG, R_LOG, H_PIECE * 0.985, 36, 1, true), mat(0xffffff, { map: noriTexture(), roughness: 0.5 }));
-  const face = mat(0xffffff, { map: capTexture(), roughness: 0.75 });
+  const face = mat(0xffffff, { map: capTexture(o), roughness: o.mushy ? 0.45 : 0.75 });
   const top = new THREE.Mesh(new THREE.CircleGeometry(R_LOG * 0.995, 36), face);
   top.rotation.x = -Math.PI / 2;
   top.position.y = H_PIECE * 0.49;
@@ -236,11 +286,11 @@ export function piece() {
 }
 
 // The whole roll: the pieces side by side along x.
-export function roll() {
+export function roll(o = {}) {
   const g = new THREE.Group();
   g.userData.pieces = [];
   for (let i = 0; i < PIECES; i++) {
-    const p = piece();
+    const p = piece(o);
     p.rotation.z = Math.PI / 2;
     p.position.x = (i - (PIECES - 1) / 2) * H_PIECE;
     p.userData.x0 = p.position.x;
@@ -248,6 +298,123 @@ export function roll() {
     g.userData.pieces.push(p);
   }
   return g;
+}
+
+// ---------- Cooking the rice ----------
+const lathe = (pts, segs = 48) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), segs);
+
+// A steel pot with a glass lid. Inside: a bed of rice (its height and colour change as it cooks)
+// and water that rises as you pour and sinks as the rice drinks it.
+export const POT_R = 0.8;
+export function ricePot(r = POT_R) {
+  const g = new THREE.Group();
+  const steel = mat(0xC9CED3, { roughness: 0.28, metalness: 0.65, side: THREE.DoubleSide });
+  const body = new THREE.Mesh(lathe([[0, 0.02], [r * 0.94, 0.02], [r, 0.07], [r, 0.62], [r + 0.035, 0.655], [r - 0.015, 0.66], [r - 0.03, 0.08], [r * 0.92, 0.065], [0, 0.065]]), steel);
+  g.add(body);
+  for (const s of [-1, 1]) {
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 8, 20, Math.PI), mat(0x2B2B2B, { roughness: 0.5 }));
+    h.rotation.set(-Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+    h.position.set(s * (r + 0.02), 0.52, 0);
+    g.add(h);
+  }
+  const bedGeo = new THREE.CylinderGeometry(r * 0.955, r * 0.94, 1, 44);
+  bedGeo.translate(0, 0.5, 0);
+  const rice = new THREE.Mesh(bedGeo, mat(S.rawRice, { map: riceTexture(), roughness: 0.75 }));
+  rice.position.y = 0.065;
+  rice.scale.y = 0.11;
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.965, r * 0.965, 0.02, 44), mat(0xCFE3EC, { roughness: 0.05, transparent: true, opacity: 0.55 }));
+  water.visible = false;
+  const lid = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(r * 1.6, 40, 8, 0, Math.PI * 2, 0, 0.62), mat(0xB9CCD6, { roughness: 0.05, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }));
+  dome.position.y = -r * 1.6 * Math.cos(0.62);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(r + 0.02, 0.025, 8, 48), steel);
+  band.rotation.x = Math.PI / 2;
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.1, 16), mat(0x2B2B2B, { roughness: 0.5 }));
+  knob.position.y = r * 1.6 * (1 - Math.cos(0.62)) + 0.04;
+  lid.add(dome, band, knob);
+  lid.visible = false;
+  g.add(rice, water, lid);
+  g.userData = { r, rice, water, lid };
+  return shade(g);
+}
+
+// A gas ring under the pot, with a crown of small blue flames.
+export function burner() {
+  const g = new THREE.Group();
+  const iron = mat(0x2A2726, { roughness: 0.55, metalness: 0.4 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.06, 40), iron);
+  base.position.y = 0.03;
+  g.add(base);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.06, 0.08), iron);
+    arm.position.set(Math.cos((i / 4) * Math.PI * 2) * 0.55, 0.09, Math.sin((i / 4) * Math.PI * 2) * 0.55);
+    arm.rotation.y = -(i / 4) * Math.PI * 2;
+    g.add(arm);
+  }
+  shade(g);
+  const flames = new THREE.Group();
+  const cone = new THREE.ConeGeometry(0.05, 0.16, 6);
+  cone.translate(0, 0.08, 0);
+  const blue = new THREE.MeshBasicMaterial({ color: 0x4F8BFF, transparent: true, opacity: 0.85, depthWrite: false });
+  const tip = new THREE.MeshBasicMaterial({ color: 0xFFB04A, transparent: true, opacity: 0.8, depthWrite: false });
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const f = new THREE.Mesh(cone, i % 3 ? blue : tip);
+    f.position.set(Math.cos(a) * 0.84, 0.07, Math.sin(a) * 0.84);
+    f.userData.k = 0.7 + Math.random() * 0.6;
+    flames.add(f);
+  }
+  flames.visible = false;
+  g.add(flames);
+  g.userData.flames = flames;
+  return g;
+}
+
+// A water jug, spout towards -x.
+export function waterJug() {
+  const g = new THREE.Group();
+  const glass = new THREE.Mesh(lathe([[0, 0], [0.24, 0], [0.27, 0.06], [0.27, 0.62], [0.24, 0.68], [0, 0.68]], 36), mat(0xD8E8EE, { roughness: 0.05, transparent: true, opacity: 0.45 }));
+  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.23, 0.42, 32), mat(0x9CC7DA, { roughness: 0.1, transparent: true, opacity: 0.6 }));
+  water.position.y = 0.23;
+  const spout = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 12, 1, true), mat(0xD8E8EE, { roughness: 0.05, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+  spout.rotation.z = Math.PI / 2 + 0.5;
+  spout.position.set(-0.29, 0.62, 0);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 20, Math.PI), mat(0x3A6E86, { roughness: 0.4 }));
+  handle.rotation.z = -Math.PI / 2;
+  handle.position.set(0.27, 0.38, 0);
+  g.add(glass, water, spout, handle);
+  return shade(g);
+}
+
+export function waterDrop() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), mat(0xBFDDEA, { roughness: 0.05, transparent: true, opacity: 0.8 }));
+  m.scale.set(1, 1.5, 1);
+  return m;
+}
+
+// A loose clump of rice or a bit of filling, for spills.
+export function crumb(kind) {
+  const color = kind === 'rice' ? S.rice : S[kind] || S.salmon;
+  const m = new THREE.Mesh(kind === 'rice' ? new THREE.SphereGeometry(0.05, 7, 5) : new THREE.BoxGeometry(0.12, 0.08, 0.09), mat(color, { roughness: 0.6 }));
+  if (kind === 'rice') m.scale.set(1.3, 0.7, 1);
+  m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  m.castShadow = true;
+  return m;
+}
+
+// A flat puddle of spilled sauce on the table.
+export function puddle(color = S.soy) {
+  const geo = new THREE.CircleGeometry(1, 28);
+  const p = geo.attributes.position;
+  for (let i = 1; i < p.count; i++) {
+    const a = Math.atan2(p.getY(i), p.getX(i));
+    const k = 1 + Math.sin(a * 3) * 0.12 + Math.sin(a * 5 + 1) * 0.08;
+    p.setXY(i, p.getX(i) * k, p.getY(i) * k);
+  }
+  geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat(color, { roughness: 0.08 }));
+  m.receiveShadow = true;
+  return m;
 }
 
 // ---------- Board and knife ----------
