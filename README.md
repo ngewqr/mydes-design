@@ -49,11 +49,19 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 
 ## Little kitchen
 
-`/kitchen/` is a small, casual 3D cooking game. Visitors pick a dish, cook it in about six touch steps on a round table (stir, drag, tap, press and hold), then eat it or wrap it as a gift link for someone.
+`/kitchen/` is a small, casual 3D cooking game. Visitors pick a dish, cook it in about six touch steps on a round table (stir, drag, tap, press and hold), choosing their own ingredients and amounts and watching the heat, then eat it or wrap it as a gift link for someone.
 
 - `js/kitchen/scene.js`: the three.js table, camera, tweens and picking. `js/kitchen/models.js`: shared objects, all made in code (no model files). `js/kitchen/app.js`: the page, menu, gift links and eating.
 - Each dish is one module (`js/kitchen/dumplings.js` and so on) registered in `DISHES` in `app.js`. A dish exports `id`, `name`, `blurb`, `color` (menu tile), `piece` ("Tap a dumpling"), optional `noun` (for "cooked you …" when lowercasing the name is wrong), `ready`, `wrapHint`, `openHint`, optional `photo(d)` (the object the menu picture frames; default: the biggest thing on the table), and the functions `setup`, `steps`, `serve`, `setupServed`, `wrap`, `unwrap`, `eatables` and `bite`. Every step has a skip ("Do this step for me").
 - Toppings: once a dish is ready, a tray of extras appears above the buttons. Tapping one drops a portion on the food. After that, tapping or dragging over the food adds more where the finger goes, shaking the phone scatters a few, and Undo takes back the last go. The models and each dish's tray are in `js/kitchen/extras.js` (`TOPPINGS`, `MENU`). Placing, undo, riding along when a piece is eaten or packed, and saving to gift links are in `js/kitchen/garnish.js`. A portion sits on whatever it landed on. When eating starts, any portion left on a plate or broth moves onto the nearest piece, so it is eaten with that piece. Add new topping ids at the end of `TOPPINGS`, because gift links name toppings by their position in that list.
+- Real cooking (`js/kitchen/heat.js` and the `ui` object in `app.js`): dishes are played like real cooking, not a fixed recipe.
+  - `ui.heat({ food, kind, ruin, cookS, goodS, overS, objects, action, plural?, ruinTitle?, look? })`: food cooks in real time and a gauge runs from raw to just right to overdone. The cook takes it off with the button or a gesture. Left too long, it is ruined: it goes in a bin and the dish starts again.
+  - `ui.amount({ label, ideal })`: a free amount with the band that works. Going past it is never blocked.
+  - `ui.choices(items, pick)`: free ingredient picks during a step.
+  - `ui.flaw(text)`: a mild mistake, listed on the ready card.
+  - `ui.ruin({ title, hint, objects })`: a severe mistake (burst, overflowed, toppled): bin and restart.
+  - "Do this step for me" only shows on steps that have a `skip`, and never while food is on the heat.
+  - Mistakes carry on to later steps, for example overfilled dumplings burst in the steamer and too much stock makes mushy rice. `setupServed()` (gift links and menu pictures) is always the well-made version.
 - `?dish=<id>` starts cooking straight away.
 - Gift links carry the dish, names, note and up to 80 topping portions in the URL (`?gift=`), so nothing is stored. Opening one shows the note, uncovers the dish and lets the person eat.
 - Share image: `assets/kitchen-share-2.jpg` (1200×630).

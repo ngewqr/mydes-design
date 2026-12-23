@@ -175,6 +175,8 @@ function nextStep() {
   cur.ui = ui;
   if (amt) amt.done();
   $('tops').hidden = true;
+  // Only steps that can be done for you offer it (a heat step hides it while cooking).
+  $('skipBtn').hidden = !cur.skip;
   // Hold the phone however it is held now as "flat" for tilting.
   motion.level();
   const hint = motion.live && cur.hintTilt ? cur.hintTilt : cur.hint;
@@ -215,7 +217,7 @@ const heatHooks = {
     heat = null;
     $('heat').hidden = true;
     $('offBtn').hidden = true;
-    $('skipBtn').hidden = false;
+    $('skipBtn').hidden = !(cur && cur.skip);
   },
   gauge(h) {
     const at = h.level < 1 ? h.level * 40 : 40 + (h.level - 1) * 60;
