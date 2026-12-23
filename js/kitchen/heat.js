@@ -7,6 +7,7 @@
 //   h.level                   // 0..1 raw to cooked, 1..2 overcooking, 2 ruined
 //   const how = await h.done; // 'perfect' or 'over' once taken off; never settles if ruined
 //   h.takeOff();              // a dish gesture (flick out, drag off, flip) can take it off too
+//   plural: true reads "The dumplings are…"; ruinTitle overrides the ruined card's title.
 import * as THREE from 'three';
 
 const LOOK = {
@@ -42,7 +43,7 @@ export class Heat {
   // Taking it off before it is cooked only tells the cook it is not ready.
   takeOff() {
     if (this.state === 'off' || this.state === 'ruined') return false;
-    if (this.level < 1) { this.hooks.say(`The ${this.o.food} is still raw. Give it a bit longer`); return false; }
+    if (this.level < 1) { this.hooks.say(`The ${this.o.food} ${this.o.plural ? 'are' : 'is'} still raw. Give ${this.o.plural ? 'them' : 'it'} a bit longer`); return false; }
     const how = this.level - 1 < this.goodEnd ? 'perfect' : 'over';
     this.stop('off');
     this.hooks.off(this, how);

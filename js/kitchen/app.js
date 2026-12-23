@@ -70,7 +70,7 @@ const ui = {
   choicesDone() { if (mode === 'cook') $('tops').hidden = true; },
   next() {
     const at = idx;
-    setTimeout(() => { if (idx === at) nextStep(); }, 450);
+    setTimeout(() => { if (idx === at && mode === 'cook') nextStep(); }, 450);
   }
 };
 
@@ -226,7 +226,7 @@ const heatHooks = {
     toast(how === 'perfect' ? 'Just right' : `A little overdone`);
   },
   ruined(h) {
-    ruin({ title: `The ${h.o.food} is ${h.o.ruin}`, objects: h.o.objects });
+    ruin({ title: h.o.ruinTitle || `The ${h.o.food} ${h.o.plural ? 'are' : 'is'} ${h.o.ruin}`, objects: h.o.objects });
   }
 };
 let ruinedObjs = null;
@@ -388,7 +388,8 @@ function topHint(t) {
   $('undoTop') && ($('undoTop').hidden = !n);
   if (mode !== 'ready') return;
   if (t) return card({ title: dish.ready, hint: t });
-  if (!pick) return card({ title: dish.ready, hint: 'Add some toppings, or have some now' });
+  // How it turned out stays on the card until a topping is picked.
+  if (!pick) return card({ title: dish.ready, hint: flaws.length || grades.length ? `${verdict()}. Add toppings if you like` : 'Add some toppings, or have some now' });
   const name = TOPPINGS[pick].name.toLowerCase();
   card({ title: dish.ready, hint: `Tap or drag over the food to add ${name}${motion.live ? ', or shake' : ''}` });
 }
