@@ -102,6 +102,7 @@ button { cursor: pointer; }
 .btn.tonal:hover { background: var(--tonal-hover); }
 .btn.sm { height: 40px; padding: 0 14px; font-size: 14px; border-radius: 12px; }
 .btn.block { width: 100%; }
+.btn[hidden] { display: none; }
 .grow { flex: 1 1 0; }
 .row { display: flex; gap: 8px; align-items: center; }
 .wrap { flex-wrap: wrap; }

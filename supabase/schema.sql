@@ -109,3 +109,14 @@ create policy "Anyone can upload an ornament image"
 -- NOT VALID keeps the older ornaments without a name as they are.
 --   alter table public.ornaments add constraint ornaments_from_name_required
 --     check (from_name is not null and char_length(btrim(from_name)) > 0) not valid;
+
+-- Added later (migration "tree_closes_after_christmas"):
+-- The tree closed after Christmas 2026; it stays online as a keepsake.
+drop policy "Anyone can hang an ornament" on public.ornaments;
+create policy "Anyone can hang an ornament until the tree closes"
+  on public.ornaments for insert to anon, authenticated
+  with check (not hidden and report_count = 0 and now() < timestamptz '2026-12-26 00:00 Australia/Melbourne');
+drop policy "Anyone can upload an ornament image" on storage.objects;
+create policy "Anyone can upload an ornament image until the tree closes"
+  on storage.objects for insert to anon, authenticated
+  with check (bucket_id = 'ornament-images' and now() < timestamptz '2026-12-26 00:00 Australia/Melbourne');

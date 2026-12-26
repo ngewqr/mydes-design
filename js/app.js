@@ -10,6 +10,9 @@ import { PALETTE, SHAPES, KIND_LABEL, defaultSpec, buildOrnament } from './ornam
 const $ = (id) => document.getElementById(id);
 const MINE_KEY = 'mydes-tree-mine';
 const HOUSE_EVERY = 3; // every third spot carries a MYDES decoration
+// After Christmas the tree stays online as a keepsake: everyone can still spin it and read the notes,
+// but no new ornaments are hung (the database refuses them from the same date).
+const CLOSED = new Date() >= new Date('2026-12-26T00:00:00+11:00');
 
 const state = { kind: null, spec: null, photo: null, view: 'tree', thumbs: {}, mine: null, busy: false };
 let store;
@@ -120,6 +123,7 @@ function closeOverlays() {
 function updateHangButton() {
   const btn = $('hangBtn');
   const mineObj = state.mine && scene.records.get(state.mine);
+  if (CLOSED) btn.hidden = !mineObj; // only "Find my ornament" stays once the tree has closed
   btn.querySelector('span').textContent = mineObj ? 'Find my ornament' : 'Hang an ornament';
   btn.querySelector('svg').style.display = mineObj ? 'none' : '';
 }
@@ -510,6 +514,7 @@ async function main() {
       scene.focusOrnament(mineObj.userData.record);
       return;
     }
+    if (CLOSED) return;
     openPicker();
   });
   document.querySelectorAll('.kind').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.kind)));
@@ -592,6 +597,10 @@ async function main() {
   const mine = readMine();
   if (mine && scene.records.has(mine)) state.mine = mine;
   else if (mine) writeMine(null);
+  if (CLOSED) {
+    $('hint').textContent = 'Christmas 2026 is over. Thank you for decorating it with us. Tap any ornament to read its note.';
+    $('closedLink').hidden = false;
+  }
   updateHangButton();
   $('hangBtn').disabled = false;
   requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('done')));

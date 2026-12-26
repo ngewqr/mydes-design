@@ -9,7 +9,7 @@ Visitors spin the tree, zoom in, tap any ornament to read its note, and hang one
 - **Name ornament**: a name lettered in script on a disc, gold or silver.
 - **Shapes**: star, heart, gingerbread, candy cane or bell, with colour and finish.
 
-Each ornament can carry a "From" name and a note of up to 120 characters. After choosing an ornament, the visitor taps a glowing spot on the tree to hang it. New ornaments appear for everyone in real time.
+Since 26 December 2026 the tree is a keepsake: visitors can spin it and read every note, but no new ornaments can be hung (the page hides the button and the database refuses them). Each ornament can carry a "From" name and a note of up to 120 characters. After choosing an ornament, the visitor taps a glowing spot on the tree to hang it. New ornaments appear for everyone in real time.
 
 ## How it is built
 
