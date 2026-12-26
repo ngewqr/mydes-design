@@ -8,12 +8,15 @@ running its scripts. Pages for projects that are no longer published are removed
 Runs every hour and after each push (.github/workflows/sitemap.yml), so projects published in
 the admin get their share page within the hour. Until then /work/<slug>/ falls back to project.html
 through 404.html. Run it by hand with:  python3 tools/build-sitemap.py
+Add --ping to also tell Bing and the other IndexNow search engines about every address (after a release).
+The IndexNow key is the <32 hex>.txt file at the site root. Google reads the sitemap instead.
 Uses only the public anon key from js/config.js, which can read published projects only.
 """
 import html
 import json
 import re
 import shutil
+import sys
 import subprocess
 import urllib.parse
 import urllib.request
@@ -98,3 +101,11 @@ for loc, updated, image in entries:
 lines.append('</urlset>')
 (ROOT / 'sitemap.xml').write_text('\n'.join(lines) + '\n')
 print(f'sitemap.xml: {len(entries)} addresses, {len(projects)} share pages')
+
+if '--ping' in sys.argv:
+    key = next(p.stem for p in ROOT.glob('*.txt') if re.fullmatch(r'[0-9a-f]{32}', p.stem))
+    body = json.dumps({'host': 'bymydes.com', 'key': key, 'keyLocation': f'{SITE}/{key}.txt',
+                       'urlList': [loc for loc, _, _ in entries]}).encode()
+    ping = urllib.request.Request('https://api.indexnow.org/indexnow', data=body, headers={'Content-Type': 'application/json; charset=utf-8'})
+    with urllib.request.urlopen(ping, timeout=30) as res:
+        print(f'IndexNow: {res.status}, {len(entries)} addresses')

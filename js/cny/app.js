@@ -1,6 +1,7 @@
 // Window flowers (窗花): the Chinese New Year 2027 page. Visitors fold red paper, cut a
 // pattern, add a wish and paste it on a shared window that everyone sees live.
 import { CONFIG } from '/js/config.js';
+import { CNY_CLOSES } from '/js/seasons.js';
 import { blankSpec, renderCut, SHAPES, valid } from './cut.js';
 import { Editor } from './editor.js';
 import { createStore, PaneTakenError } from './store.js';
@@ -51,7 +52,7 @@ function setLights(on) {
 }
 // Dates for the season, in the visitor's own time.
 const now = new Date();
-const CLOSED = now >= new Date('2027-02-21T00:00:00+11:00'); // after the Lantern Festival
+const CLOSED = now >= CNY_CLOSES;
 const NYE = (now.getFullYear() === 2027 && now.getMonth() === 1 &&
   ((now.getDate() === 5 && now.getHours() >= 18) || (now.getDate() === 6 && now.getHours() < 2)));
 const hour = now.getHours();
