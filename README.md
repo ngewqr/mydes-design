@@ -9,7 +9,7 @@ Visitors spin the tree, zoom in, tap any ornament to read its note, and hang one
 - **Name ornament**: a name lettered in script on a disc, gold or silver.
 - **Shapes**: star, heart, gingerbread, candy cane or bell, with colour and finish.
 
-Each ornament can carry a "From" name and a note of up to 120 characters. After choosing an ornament, the visitor taps a glowing spot on the tree to hang it. New ornaments appear for everyone in real time.
+Since 26 December 2026 the tree is a keepsake: visitors can spin it and read every note, but no new ornaments can be hung (the page hides the button and the database refuses them). Each ornament can carry a "From" name and a note of up to 120 characters. After choosing an ornament, the visitor taps a glowing spot on the tree to hang it. New ornaments appear for everyone in real time.
 
 ## How it is built
 
@@ -26,6 +26,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
+| `d07499018a01beb0dd259470c2949b04.txt` | IndexNow key. Lets the site tell Bing and other IndexNow search engines when pages change (`tools/indexnow.py`) |
 | `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/work/<slug>/` (older `/project?p=…` links still work), shared styles and scripts. `shared/announce.js` runs the top banner: Little kitchen by default (and it quietly prefetches the game's 3D library so it opens faster), the paper-cut window from 13 January to the Lantern Festival 2027 |
 | `christmas2026/index.html` | The communal Christmas tree page, at `bymydes.com/christmas2026/` (its scripts and styles stay in `js/` and `css/`) |
 | `studio/` | Redirects from the old `/studio` addresses |

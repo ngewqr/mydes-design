@@ -14,6 +14,7 @@ import html
 import json
 import re
 import shutil
+import subprocess
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -31,9 +32,19 @@ with urllib.request.urlopen(req, timeout=30) as res:
     projects = json.load(res)
 
 newest = max((p['updated_at'] for p in projects), default=None)
-entries = [(f'{SITE}/', newest, None), (f'{SITE}/christmas2026/', None, f'{SITE}/assets/christmas2026-share.jpg'),
-           (f'{SITE}/cny2027/', None, f'{SITE}/assets/cny2027-share.jpg'),
-           (f'{SITE}/kitchen/', None, f'{SITE}/assets/kitchen-share.jpg')]
+def changed(*paths):
+    # Last commit date of a page's files, so search engines know when to look again.
+    try:
+        out = subprocess.run(['git', 'log', '-1', '--format=%cI', '--', *paths], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+        return out or None
+    except OSError:
+        return None
+
+newest = max(filter(None, (newest, changed('index.html', 'app.js', 'style.css'))), default=None)
+entries = [(f'{SITE}/', newest, None),
+           (f'{SITE}/kitchen/', changed('kitchen', 'js/kitchen', 'css/kitchen.css'), f'{SITE}/assets/kitchen-share-2.jpg'),
+           (f'{SITE}/cny2027/', changed('cny2027', 'js/cny'), f'{SITE}/assets/cny2027-share.jpg'),
+           (f'{SITE}/christmas2026/', changed('christmas2026'), f'{SITE}/assets/christmas2026-share.jpg')]
 IMAGE_PREFIX = f'{url}/storage/v1/object/public/studio-images/'
 SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 projects = [p for p in projects if SLUG.match(p.get('slug') or '')]
