@@ -26,7 +26,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/paint.js`, `js/preview.js` | Paint pad and ornament preview |
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
-| `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/work/<slug>/` (older `/project?p=…` links still work), shared styles and scripts. `shared/announce.js` runs the top banner (the tree until 6 Jan 2027, then the paper-cut window) and, during Christmas, quietly prefetches the tree's 3D library so it opens faster |
+| `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/work/<slug>/` (older `/project?p=…` links still work), shared styles and scripts. `shared/announce.js` runs the top banner: Little kitchen by default (and it quietly prefetches the game's 3D library so it opens faster), the paper-cut window from 13 January to the Lantern Festival 2027 |
 | `christmas2026/index.html` | The communal Christmas tree page, at `bymydes.com/christmas2026/` (its scripts and styles stay in `js/` and `css/`) |
 | `studio/` | Redirects from the old `/studio` addresses |
 | `404.html` | Page-not-found page in the studio style |
@@ -43,7 +43,7 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 - `supabase/cny.sql`: tables `papercuts` and `papercut_reports`, with the same rules as the tree (anyone can add or report, three reports hide one, at most 30 a minute). The database checks every paper-cut's shape.
 - Add `?demo` to try it with this browser's storage instead of the real window.
 - Music: "Chinese Music" by HitsLab (Pixabay, item 625342), trimmed and levelled like the Christmas track (`assets/cny-music.mp3`). `js/music.js` serves both pages; each page names its track on the button (`data-src`).
-- Dates, all automatic: the studio banner switches from the tree to the window on 13 January (none between 7 and 13 January); the lights come on for everyone on New Year's Eve (5 February, from 6pm); after the Lantern Festival (closes 21 February 00:00 Melbourne) the page becomes a read-only archive and the database stops accepting new paper-cuts.
+- Dates, all automatic: the studio banner switches from Little kitchen to the window on 13 January, and back to Little kitchen after the Lantern Festival; the lights come on for everyone on New Year's Eve (5 February, from 6pm); after the Lantern Festival (closes 21 February 00:00 Melbourne) the page becomes a read-only archive and the database stops accepting new paper-cuts.
 - Moderation: `/admin/papercuts.html`, linked from the admin home.
 - Share image: `assets/cny2027-share.jpg` (1200×630).
 
