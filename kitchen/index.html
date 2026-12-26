@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Little kitchen · MYDES</title>
-<meta name="description" content="A small cooking game in your browser. Cook a dish step by step with your fingers, then eat it, or send it to someone as a gift.">
+<title>Little kitchen: free 3D cooking game in your browser · MYDES</title>
+<meta name="description" content="A free, cozy 3D cooking game in your browser. Cook dumplings, ramen, sushi, pizza, burgers, pancakes, cake and more with your fingers. Burn it and you start again. Then eat it, or send it to a friend.">
 <meta name="theme-color" content="#EFE6D8">
 <meta property="og:site_name" content="MYDES">
-<meta property="og:title" content="Little kitchen">
-<meta property="og:description" content="Cook a dish with your fingers, then eat it or send it to someone.">
+<meta property="og:title" content="Little kitchen: a cozy cooking game">
+<meta property="og:description" content="Cook ramen, sushi, pizza, cake and more with your fingers. Free, in your browser. Eat it or send it to a friend.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bymydes.com/kitchen/">
 <meta property="og:image" content="https://bymydes.com/assets/kitchen-share-2.jpg">
@@ -16,67 +16,88 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ramen, pizza, birthday cake, burgers and pancakes from Little kitchen, bymydes.com/kitchen">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Little kitchen">
-<meta name="twitter:description" content="Cook a dish with your fingers, then eat it or send it to someone.">
+<meta name="twitter:title" content="Little kitchen: a cozy cooking game">
+<meta name="twitter:description" content="Cook ramen, sushi, pizza, cake and more with your fingers. Free, in your browser. Eat it or send it to a friend.">
 <meta name="twitter:image" content="https://bymydes.com/assets/kitchen-share-2.jpg">
 <link rel="canonical" href="https://bymydes.com/kitchen/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23B5532A'/%3E%3Cpath d='M7 19c2-6 16-6 18 0-3 3-15 3-18 0z' fill='%23F6EEDD'/%3E%3C/svg%3E">
 <link rel="preload" href="/assets/fonts/Urbanist-Medium.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/css/kitchen.css?v=202612261454">
+<link rel="stylesheet" href="/css/kitchen.css?v=202612261503">
 <script type="importmap">
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-    "/admin/auth.js": "/admin/auth.js?v=202612261454",
-    "/admin/home.js": "/admin/home.js?v=202612261454",
-    "/admin/ornaments.js": "/admin/ornaments.js?v=202612261454",
-    "/admin/papercuts.js": "/admin/papercuts.js?v=202612261454",
-    "/admin/projects.js": "/admin/projects.js?v=202612261454",
-    "/js/app.js": "/js/app.js?v=202612261454",
-    "/js/cny/app.js": "/js/cny/app.js?v=202612261454",
-    "/js/cny/cut.js": "/js/cny/cut.js?v=202612261454",
-    "/js/cny/editor.js": "/js/cny/editor.js?v=202612261454",
-    "/js/cny/store.js": "/js/cny/store.js?v=202612261454",
-    "/js/cny/wall.js": "/js/cny/wall.js?v=202612261454",
-    "/js/config.js": "/js/config.js?v=202612261454",
-    "/js/kitchen/app.js": "/js/kitchen/app.js?v=202612261454",
-    "/js/kitchen/burger-models.js": "/js/kitchen/burger-models.js?v=202612261454",
-    "/js/kitchen/burger.js": "/js/kitchen/burger.js?v=202612261454",
-    "/js/kitchen/cake-models.js": "/js/kitchen/cake-models.js?v=202612261454",
-    "/js/kitchen/cake.js": "/js/kitchen/cake.js?v=202612261454",
-    "/js/kitchen/chickenrice-models.js": "/js/kitchen/chickenrice-models.js?v=202612261454",
-    "/js/kitchen/chickenrice.js": "/js/kitchen/chickenrice.js?v=202612261454",
-    "/js/kitchen/dumplings.js": "/js/kitchen/dumplings.js?v=202612261454",
-    "/js/kitchen/extras.js": "/js/kitchen/extras.js?v=202612261454",
-    "/js/kitchen/friedrice-models.js": "/js/kitchen/friedrice-models.js?v=202612261454",
-    "/js/kitchen/friedrice.js": "/js/kitchen/friedrice.js?v=202612261454",
-    "/js/kitchen/garnish.js": "/js/kitchen/garnish.js?v=202612261454",
-    "/js/kitchen/gestures.js": "/js/kitchen/gestures.js?v=202612261454",
-    "/js/kitchen/heat.js": "/js/kitchen/heat.js?v=202612261454",
-    "/js/kitchen/models.js": "/js/kitchen/models.js?v=202612261454",
-    "/js/kitchen/pancakes-models.js": "/js/kitchen/pancakes-models.js?v=202612261454",
-    "/js/kitchen/pancakes.js": "/js/kitchen/pancakes.js?v=202612261454",
-    "/js/kitchen/pizza-models.js": "/js/kitchen/pizza-models.js?v=202612261454",
-    "/js/kitchen/pizza.js": "/js/kitchen/pizza.js?v=202612261454",
-    "/js/kitchen/ramen-models.js": "/js/kitchen/ramen-models.js?v=202612261454",
-    "/js/kitchen/ramen.js": "/js/kitchen/ramen.js?v=202612261454",
-    "/js/kitchen/scene.js": "/js/kitchen/scene.js?v=202612261454",
-    "/js/kitchen/sushi-models.js": "/js/kitchen/sushi-models.js?v=202612261454",
-    "/js/kitchen/sushi.js": "/js/kitchen/sushi.js?v=202612261454",
-    "/js/kitchen/tacos-models.js": "/js/kitchen/tacos-models.js?v=202612261454",
-    "/js/kitchen/tacos.js": "/js/kitchen/tacos.js?v=202612261454",
-    "/js/kitchen/udon-models.js": "/js/kitchen/udon-models.js?v=202612261454",
-    "/js/kitchen/udon.js": "/js/kitchen/udon.js?v=202612261454",
-    "/js/music.js": "/js/music.js?v=202612261454",
-    "/js/ornaments.js": "/js/ornaments.js?v=202612261454",
-    "/js/paint.js": "/js/paint.js?v=202612261454",
-    "/js/preview.js": "/js/preview.js?v=202612261454",
-    "/js/room.js": "/js/room.js?v=202612261454",
-    "/js/scene.js": "/js/scene.js?v=202612261454",
-    "/js/store.js": "/js/store.js?v=202612261454",
-    "/js/tree.js": "/js/tree.js?v=202612261454"
+    "/admin/auth.js": "/admin/auth.js?v=202612261503",
+    "/admin/home.js": "/admin/home.js?v=202612261503",
+    "/admin/ornaments.js": "/admin/ornaments.js?v=202612261503",
+    "/admin/papercuts.js": "/admin/papercuts.js?v=202612261503",
+    "/admin/projects.js": "/admin/projects.js?v=202612261503",
+    "/js/app.js": "/js/app.js?v=202612261503",
+    "/js/cny/app.js": "/js/cny/app.js?v=202612261503",
+    "/js/cny/cut.js": "/js/cny/cut.js?v=202612261503",
+    "/js/cny/editor.js": "/js/cny/editor.js?v=202612261503",
+    "/js/cny/store.js": "/js/cny/store.js?v=202612261503",
+    "/js/cny/wall.js": "/js/cny/wall.js?v=202612261503",
+    "/js/config.js": "/js/config.js?v=202612261503",
+    "/js/kitchen/app.js": "/js/kitchen/app.js?v=202612261503",
+    "/js/kitchen/burger-models.js": "/js/kitchen/burger-models.js?v=202612261503",
+    "/js/kitchen/burger.js": "/js/kitchen/burger.js?v=202612261503",
+    "/js/kitchen/cake-models.js": "/js/kitchen/cake-models.js?v=202612261503",
+    "/js/kitchen/cake.js": "/js/kitchen/cake.js?v=202612261503",
+    "/js/kitchen/chickenrice-models.js": "/js/kitchen/chickenrice-models.js?v=202612261503",
+    "/js/kitchen/chickenrice.js": "/js/kitchen/chickenrice.js?v=202612261503",
+    "/js/kitchen/dumplings.js": "/js/kitchen/dumplings.js?v=202612261503",
+    "/js/kitchen/extras.js": "/js/kitchen/extras.js?v=202612261503",
+    "/js/kitchen/friedrice-models.js": "/js/kitchen/friedrice-models.js?v=202612261503",
+    "/js/kitchen/friedrice.js": "/js/kitchen/friedrice.js?v=202612261503",
+    "/js/kitchen/garnish.js": "/js/kitchen/garnish.js?v=202612261503",
+    "/js/kitchen/gestures.js": "/js/kitchen/gestures.js?v=202612261503",
+    "/js/kitchen/heat.js": "/js/kitchen/heat.js?v=202612261503",
+    "/js/kitchen/models.js": "/js/kitchen/models.js?v=202612261503",
+    "/js/kitchen/pancakes-models.js": "/js/kitchen/pancakes-models.js?v=202612261503",
+    "/js/kitchen/pancakes.js": "/js/kitchen/pancakes.js?v=202612261503",
+    "/js/kitchen/pizza-models.js": "/js/kitchen/pizza-models.js?v=202612261503",
+    "/js/kitchen/pizza.js": "/js/kitchen/pizza.js?v=202612261503",
+    "/js/kitchen/ramen-models.js": "/js/kitchen/ramen-models.js?v=202612261503",
+    "/js/kitchen/ramen.js": "/js/kitchen/ramen.js?v=202612261503",
+    "/js/kitchen/scene.js": "/js/kitchen/scene.js?v=202612261503",
+    "/js/kitchen/sushi-models.js": "/js/kitchen/sushi-models.js?v=202612261503",
+    "/js/kitchen/sushi.js": "/js/kitchen/sushi.js?v=202612261503",
+    "/js/kitchen/tacos-models.js": "/js/kitchen/tacos-models.js?v=202612261503",
+    "/js/kitchen/tacos.js": "/js/kitchen/tacos.js?v=202612261503",
+    "/js/kitchen/udon-models.js": "/js/kitchen/udon-models.js?v=202612261503",
+    "/js/kitchen/udon.js": "/js/kitchen/udon.js?v=202612261503",
+    "/js/music.js": "/js/music.js?v=202612261503",
+    "/js/ornaments.js": "/js/ornaments.js?v=202612261503",
+    "/js/paint.js": "/js/paint.js?v=202612261503",
+    "/js/preview.js": "/js/preview.js?v=202612261503",
+    "/js/room.js": "/js/room.js?v=202612261503",
+    "/js/scene.js": "/js/scene.js?v=202612261503",
+    "/js/store.js": "/js/store.js?v=202612261503",
+    "/js/tree.js": "/js/tree.js?v=202612261503"
   }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": ["VideoGame", "WebApplication"],
+  "name": "Little kitchen",
+  "url": "https://bymydes.com/kitchen/",
+  "description": "A free, cozy 3D cooking game in your browser. Cook a dish step by step with your fingers: real heat, your own amounts, and mistakes that show. Then eat it, or send it to someone as a gift.",
+  "image": "https://bymydes.com/assets/kitchen-share-2.jpg",
+  "genre": ["Cooking game", "Casual game", "Simulation"],
+  "gamePlatform": ["Web browser", "Mobile web"],
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "playMode": "SinglePlayer",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "keywords": "cooking game, free online cooking game, 3D cooking game, browser game, dumplings, ramen, udon, tempura, chicken rice, fried rice, sushi, tacos, pizza, burger, pancakes, cake",
+  "author": { "@type": "Organization", "@id": "https://bymydes.com/#organization", "name": "MYDES", "url": "https://bymydes.com/" },
+  "publisher": { "@id": "https://bymydes.com/#organization" }
 }
 </script>
 </head>
@@ -153,6 +174,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><p class="noscript">The kitchen needs JavaScript and WebGL.</p></noscript>
-<script type="module" src="/js/kitchen/app.js?v=202612261454"></script>
+<script type="module" src="/js/kitchen/app.js?v=202612261503"></script>
 </body>
 </html>

@@ -46,11 +46,16 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) { .announce-track, .announce::before { animation: none; } }
 @media (max-width: 480px) { .announce { font-size: 13px; } .announce-cta { padding: 7px 13px; } }
 /* Chinese New Year: lacquer red with gold squares, no snow. */
-.announce.kitchen { --xmas: #A24A1C; }
+.announce.kitchen { --xmas: #FFC22E; color: #2A1208; }
 .announce.kitchen::before { display: none; }
-.announce.kitchen .announce-run::before { background: linear-gradient(90deg, var(--xmas), rgba(162, 74, 28, 0)); }
-.announce.kitchen .announce-run::after { background: linear-gradient(270deg, var(--xmas), rgba(162, 74, 28, 0)); }
-.announce.kitchen .announce-track i { background: #F2C14E; border-radius: 50%; }
+.announce.kitchen .announce-run::before { background: linear-gradient(90deg, var(--xmas), rgba(255, 194, 46, 0)); }
+.announce.kitchen .announce-run::after { background: linear-gradient(270deg, var(--xmas), rgba(255, 194, 46, 0)); }
+.announce.kitchen .announce-track span { opacity: .9; }
+.announce.kitchen .announce-track .hl { opacity: 1; }
+.announce.kitchen .announce-track i { background: #E8401C; border-radius: 50%; }
+.announce.kitchen .announce-cta { background: #D2380F; color: #fff; }
+@media (hover: hover) { .announce.kitchen:hover .announce-cta { background: #2A1208; color: #FFC22E; } }
+.announce.kitchen:focus-visible { outline-color: #2A1208; }
 .announce.cny { --xmas: #8E1B12; }
 .announce.cny::before { display: none; }
 .announce.cny .announce-run::before { background: linear-gradient(90deg, var(--xmas), rgba(142, 27, 18, 0)); }
