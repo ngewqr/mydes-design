@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = ['christmas2026/index.html', 'cny2027/index.html', 'kitchen/index.html', 'admin/index.html', 'admin/projects.html', 'admin/ornaments.html', 'admin/papercuts.html']
+PAGES = ['index.html', 'project.html', '404.html', 'christmas2026/index.html', 'cny2027/index.html', 'kitchen/index.html', 'admin/index.html', 'admin/projects.html', 'admin/ornaments.html', 'admin/papercuts.html']
 VERSION = time.strftime('%Y%m%d%H%M')
 MODULES = sorted(f'/{p.relative_to(ROOT).as_posix()}' for d in ('js', 'js/cny', 'js/kitchen', 'admin') for p in (ROOT / d).glob('*.js'))
 THREE = {
@@ -30,6 +30,6 @@ for page in PAGES:
     path = ROOT / page
     html = path.read_text()
     html = re.sub(r'<script type="importmap">.*?</script>', lambda m: importmap(), html, count=1, flags=re.S)
-    html = re.sub(r'((?:src|href)="/?(?:js|css|admin)/[\w/-]+\.(?:js|css))(?:\?v=\w+)?"', rf'\1?v={VERSION}"', html)
+    html = re.sub(r'((?:src|href)="/?(?:(?:js|css|admin|shared)/[\w/-]+|app|style|project)\.(?:js|css))(?:\?v=\w+)?"', rf'\1?v={VERSION}"', html)
     path.write_text(html)
     print(f'{page}: v={VERSION}')

@@ -20,45 +20,31 @@ button { font: inherit; color: inherit; }
 .sample { font-size: 11px; letter-spacing: .02em; color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 
-/* Announcement banner across the very top (shared/announce.js switches it for each season).
-   One colour: the Christmas tree page's night blue (#0F1526), cream type, MYDES-orange square separators, and a light pixel snowfall. */
-.announce { --xmas: #0F1526; position: fixed; transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; contain: layout paint; inset: 0 0 auto; height: 42px; z-index: 6; display: flex; align-items: center; overflow: hidden; background: var(--xmas); color: var(--paper); text-decoration: none; font-size: 14px; letter-spacing: .01em; }
-.announce::before { content: ''; position: absolute; inset: -84px 0 0; pointer-events: none; will-change: transform; background: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22160%22%20height%3D%2284%22%20fill%3D%22%23F5F1EA%22%3E%3Crect%20x%3D%2282%22%20y%3D%2219%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%2212%22%20y%3D%229%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2246%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2214%22%20y%3D%2264%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%229%22%20y%3D%2211%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%22107%22%20y%3D%228%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2223%22%20y%3D%2270%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%2215%22%20y%3D%2272%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2257%22%20y%3D%2280%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%22149%22%20y%3D%227%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%22149%22%20y%3D%2250%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2256%22%20y%3D%225%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2234%22%20y%3D%2237%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.35%22/%3E%3Crect%20x%3D%2236%22%20y%3D%2269%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%22146%22%20y%3D%2239%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%2246%22%20y%3D%2213%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3Crect%20x%3D%22146%22%20y%3D%2281%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.25%22/%3E%3Crect%20x%3D%2295%22%20y%3D%2212%22%20width%3D%222%22%20height%3D%222%22%20opacity%3D%220.5%22/%3E%3C/svg%3E') 0 0 / 160px 84px repeat; animation: snow 9s linear infinite; }
+/* Announcement banner across the very top (shared/announce.js picks the season).
+   Each season only sets the colour variables below. Default: Little kitchen, sunny yellow with tomato-red dots. */
+.announce { --bg: #FFC22E; --fade: rgba(255, 194, 46, 0); --ink: #2A1208; --dot: #E8401C; --dot-r: 50%; --cta: #D2380F; --cta-ink: #fff; --cta-hover: #2A1208; --cta-hover-ink: #FFC22E;
+  position: fixed; transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; contain: layout paint; inset: 0 0 auto; height: 42px; z-index: 6; display: flex; align-items: center; overflow: hidden; background: var(--bg); color: var(--ink); text-decoration: none; font-size: 14px; letter-spacing: .01em; }
+/* Chinese New Year: lacquer red with gold diamonds. */
+.announce.cny { --bg: #8E1B12; --fade: rgba(142, 27, 18, 0); --ink: var(--paper); --dot: #E7B04A; --dot-r: 0; --cta: var(--paper); --cta-ink: #8E1B12; --cta-hover: #fff; --cta-hover-ink: #8E1B12; }
+.announce.cny .announce-track i { transform: rotate(45deg); }
 .announce-run { position: relative; flex: 1; min-width: 0; overflow: hidden; display: flex; }
 /* Soft edges drawn on top, not with a CSS mask: a mask stops iPhones from moving the text on its own layer, so it froze and flickered while the page scrolled. */
 .announce-run::before, .announce-run::after { content: ''; position: absolute; top: 0; bottom: 0; width: 32px; z-index: 1; pointer-events: none; }
-.announce-run::before { left: 0; background: linear-gradient(90deg, var(--xmas), rgba(15, 21, 38, 0)); }
-.announce-run::after { right: 0; background: linear-gradient(270deg, var(--xmas), rgba(15, 21, 38, 0)); }
+.announce-run::before { left: 0; background: linear-gradient(90deg, var(--bg), var(--fade)); }
+.announce-run::after { right: 0; background: linear-gradient(270deg, var(--bg), var(--fade)); }
 .announce-track { display: flex; align-items: center; flex: none; white-space: nowrap; animation: announce 50s linear infinite; will-change: transform; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
-.announce-track span { padding: 0 20px; opacity: .82; }
+.announce-track span { padding: 0 20px; opacity: .88; }
 .announce-track .hl { opacity: 1; font-weight: 600; }
-.announce-track i { flex: none; width: 6px; height: 6px; background: var(--accent); }
-.announce-cta { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; margin: 0 8px 0 4px; padding: 7px 16px; border-radius: 999px; background: var(--paper); color: var(--xmas); font-weight: 600; font-size: 13px; transition: background .3s, color .3s; }
+.announce-track i { flex: none; width: 6px; height: 6px; border-radius: var(--dot-r); background: var(--dot); }
+.announce-cta { position: relative; flex: none; display: inline-flex; align-items: center; gap: 8px; margin: 0 8px 0 4px; padding: 7px 16px; border-radius: 999px; background: var(--cta); color: var(--cta-ink); font-weight: 600; font-size: 13px; transition: background .3s, color .3s; }
 .announce-cta b { font-weight: 600; transition: transform .3s var(--ease); }
 @media (hover: hover) {
   .announce:hover .announce-track { animation-play-state: paused; }
-  .announce:hover .announce-cta { background: #fff; }
+  .announce:hover .announce-cta { background: var(--cta-hover); color: var(--cta-hover-ink); }
   .announce:hover .announce-cta b { transform: translateX(3px); }
 }
-.announce:focus-visible { outline: 2px solid var(--paper); outline-offset: -3px; }
+.announce:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
 @keyframes announce { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
-@keyframes snow { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 84px, 0); } }
-@media (prefers-reduced-motion: reduce) { .announce-track, .announce::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .announce-track { animation: none; } }
 @media (max-width: 480px) { .announce { font-size: 13px; } .announce-cta { padding: 7px 13px; } }
-/* Chinese New Year: lacquer red with gold squares, no snow. */
-.announce.kitchen { --xmas: #FFC22E; color: #2A1208; }
-.announce.kitchen::before { display: none; }
-.announce.kitchen .announce-run::before { background: linear-gradient(90deg, var(--xmas), rgba(255, 194, 46, 0)); }
-.announce.kitchen .announce-run::after { background: linear-gradient(270deg, var(--xmas), rgba(255, 194, 46, 0)); }
-.announce.kitchen .announce-track span { opacity: .9; }
-.announce.kitchen .announce-track .hl { opacity: 1; }
-.announce.kitchen .announce-track i { background: #E8401C; border-radius: 50%; }
-.announce.kitchen .announce-cta { background: #D2380F; color: #fff; }
-@media (hover: hover) { .announce.kitchen:hover .announce-cta { background: #2A1208; color: #FFC22E; } }
-.announce.kitchen:focus-visible { outline-color: #2A1208; }
-.announce.cny { --xmas: #8E1B12; }
-.announce.cny::before { display: none; }
-.announce.cny .announce-run::before { background: linear-gradient(90deg, var(--xmas), rgba(142, 27, 18, 0)); }
-.announce.cny .announce-run::after { background: linear-gradient(270deg, var(--xmas), rgba(142, 27, 18, 0)); }
-.announce.cny .announce-track i { background: #E7B04A; transform: rotate(45deg); }
 html.has-announce .top { top: 42px; }

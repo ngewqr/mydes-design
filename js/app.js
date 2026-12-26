@@ -1,5 +1,6 @@
 // The page controller: tree view, ornament picker, editors, placement and notes.
 import { CONFIG } from './config.js';
+import { TREE_CLOSES } from './seasons.js';
 import { createStore, SlotTakenError } from './store.js';
 import { TreeScene } from './scene.js';
 import { VIEWS } from './room.js';
@@ -12,7 +13,7 @@ const MINE_KEY = 'mydes-tree-mine';
 const HOUSE_EVERY = 3; // every third spot carries a MYDES decoration
 // After Christmas the tree stays online as a keepsake: everyone can still spin it and read the notes,
 // but no new ornaments are hung (the database refuses them from the same date).
-const CLOSED = new Date() >= new Date('2026-12-26T00:00:00+11:00');
+const CLOSED = new Date() >= TREE_CLOSES;
 
 const state = { kind: null, spec: null, photo: null, view: 'tree', thumbs: {}, mine: null, busy: false };
 let store;
