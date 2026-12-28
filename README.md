@@ -27,6 +27,8 @@ Static site, no build step. Three.js and supabase-js load from jsdelivr.
 | `js/store.js`, `js/config.js` | Supabase storage, with a browser-only demo mode |
 | `supabase/schema.sql` | Database, security rules and image bucket |
 | `d07499018a01beb0dd259470c2949b04.txt` | IndexNow key. Lets the site tell Bing and other IndexNow search engines when pages change (`python3 tools/build-sitemap.py --ping`) |
+| `favicon.ico`, `assets/apple-touch-icon.png` | MYDES "M" icon for the studio pages (the game pages keep their own icons) |
+| `llms.txt` | Plain description of MYDES and its pages for AI search tools (ChatGPT, Perplexity and others). Update it when a service or page is added |
 | `index.html`, `project.html`, `app.js`, `style.css`, `project.*`, `shared/` | MYDES studio website (the home page): pixel-field home, project pages at `/work/<slug>/` (older `/project?p=…` links still work), shared styles and scripts. `js/seasons.js` holds every seasonal date (banner, tree closing, paper-cut window). `shared/announce.js` runs the top banner: Little kitchen by default (and it quietly prefetches the game's 3D library so it opens faster), the paper-cut window from 13 January to the Lantern Festival 2027 |
 | `christmas2026/index.html` | The communal Christmas tree page, at `bymydes.com/christmas2026/` (its scripts and styles stay in `js/` and `css/`) |
 | `studio/` | Redirects from the old `/studio` addresses |
