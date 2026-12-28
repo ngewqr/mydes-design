@@ -133,6 +133,20 @@ const PICTURES = {
     g.closePath();
     g.stroke();
   },
+  interiors(g, s) {
+    // A framed picture over a sofa, with a floor lamp beside it.
+    g.lineWidth = s * 0.045;
+    g.strokeRect(s * 0.3, s * 0.12, s * 0.32, s * 0.22);
+    g.fillRect(s * 0.14, s * 0.52, s * 0.62, s * 0.16); // seat back
+    g.fillRect(s * 0.08, s * 0.6, s * 0.12, s * 0.2); // arms
+    g.fillRect(s * 0.7, s * 0.6, s * 0.12, s * 0.2);
+    g.fillRect(s * 0.14, s * 0.7, s * 0.62, s * 0.1); // cushion
+    g.fillRect(s * 0.12, s * 0.8, s * 0.04, s * 0.06); // legs
+    g.fillRect(s * 0.74, s * 0.8, s * 0.04, s * 0.06);
+    g.beginPath(); g.moveTo(s * 0.84, s * 0.3); g.lineTo(s * 0.96, s * 0.3); g.lineTo(s * 0.93, s * 0.16); g.lineTo(s * 0.87, s * 0.16); g.closePath(); g.fill(); // shade
+    g.fillRect(s * 0.885, s * 0.3, s * 0.03, s * 0.54); // pole
+    g.fillRect(s * 0.85, s * 0.84, s * 0.1, s * 0.025); // base
+  },
   characters(g, s) {
     // The round character with cat ears from the sample work.
     g.beginPath(); g.ellipse(s * 0.5, s * 0.56, s * 0.34, s * 0.3, 0, 0, Math.PI * 2); g.fill();
