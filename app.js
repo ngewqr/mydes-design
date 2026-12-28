@@ -3,6 +3,7 @@
 import { LOGO, tintedLogo } from './shared/logo.js';
 import { STUDIO } from './shared/content.js';
 import { cover } from './shared/art.js';
+import { dotStamp } from './shared/dot.js';
 import { listProjects, safeImage } from './shared/projects.js';
 
 const $ = (id) => document.getElementById(id);
@@ -68,6 +69,7 @@ listProjects().then(({ real, projects }) => {
 const canvas = $('field');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1, spacing = 6, phone = false;
+let size = 4, stamps = {}; // dot size and its ink and orange stamps, set in build()
 let logoCanvas = null;
 
 function sample(w, h, drawFn) {
@@ -89,17 +91,26 @@ function sample(w, h, drawFn) {
 }
 
 const cut = (g, fn) => { g.save(); g.globalCompositeOperation = 'destination-out'; fn(); g.restore(); };
+// A filled shape with softly rounded corners: the outline is traced again with a round-jointed pen.
+const soft = (g, s, pts, k = 0.05) => {
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s)));
+  g.closePath();
+  g.fill();
+  g.save(); g.strokeStyle = g.fillStyle; g.lineJoin = 'round'; g.lineWidth = s * k; g.stroke(); g.restore();
+};
 
 const PICTURES = {
   packaging(g, s) {
     // An open-top box seen from above at an angle: three faces, separated by thin gaps.
     const cx = s / 2, top = s * 0.14, w = s * 0.4, d = s * 0.22, h = s * 0.4;
-    const face = (pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); };
+    const face = (pts) => soft(g, 1, pts, s * 0.06);
     face([[cx, top], [cx + w, top + d], [cx, top + 2 * d], [cx - w, top + d]]);
     face([[cx - w, top + d], [cx, top + 2 * d], [cx, top + 2 * d + h], [cx - w, top + d + h]]);
     face([[cx + w, top + d], [cx, top + 2 * d], [cx, top + 2 * d + h], [cx + w, top + d + h]]);
     cut(g, () => {
       g.lineWidth = s * 0.03;
+      g.lineCap = 'round';
       g.beginPath();
       g.moveTo(cx - w, top + d); g.lineTo(cx, top + 2 * d); g.lineTo(cx + w, top + d);
       g.moveTo(cx, top + 2 * d); g.lineTo(cx, top + 2 * d + h);
@@ -117,8 +128,8 @@ const PICTURES = {
   },
   design(g, s) {
     g.beginPath(); g.arc(s * 0.32, s * 0.34, s * 0.19, 0, Math.PI * 2); g.fill();
-    g.fillRect(s * 0.54, s * 0.18, s * 0.3, s * 0.3);
-    g.beginPath(); g.moveTo(s * 0.5, s * 0.56); g.lineTo(s * 0.74, s * 0.9); g.lineTo(s * 0.26, s * 0.9); g.closePath(); g.fill();
+    soft(g, s, [[0.56, 0.2], [0.82, 0.2], [0.82, 0.46], [0.56, 0.46]], 0.08);
+    soft(g, s, [[0.5, 0.59], [0.72, 0.88], [0.28, 0.88]], 0.08);
   },
   styling(g, s) {
     // A coat hanger.
@@ -133,11 +144,27 @@ const PICTURES = {
     g.closePath();
     g.stroke();
   },
+  interiors(g, s) {
+    // A framed picture over a sofa, with a floor lamp beside it. Rounded, like real upholstery.
+    const box = (x, y, w, h, k) => { g.beginPath(); if (g.roundRect) g.roundRect(s * x, s * y, s * w, s * h, s * k); else g.rect(s * x, s * y, s * w, s * h); };
+    const r = (x, y, w, h, k = 0.04) => { box(x, y, w, h, k); g.fill(); };
+    g.lineWidth = s * 0.045;
+    box(0.3, 0.12, 0.32, 0.22, 0.03); g.stroke();
+    r(0.14, 0.5, 0.62, 0.2, 0.06); // back
+    r(0.07, 0.58, 0.14, 0.24, 0.06); // arms
+    r(0.69, 0.58, 0.14, 0.24, 0.06);
+    r(0.14, 0.7, 0.62, 0.12, 0.04); // seat
+    r(0.12, 0.82, 0.04, 0.05, 0.015); // legs
+    r(0.74, 0.82, 0.04, 0.05, 0.015);
+    g.beginPath(); g.moveTo(s * 0.84, s * 0.31); g.lineTo(s * 0.97, s * 0.31); g.quadraticCurveTo(s * 0.95, s * 0.15, s * 0.905, s * 0.15); g.quadraticCurveTo(s * 0.86, s * 0.15, s * 0.84, s * 0.31); g.fill(); // shade
+    r(0.89, 0.31, 0.03, 0.53, 0.015); // pole
+    r(0.85, 0.84, 0.11, 0.03, 0.015); // base
+  },
   characters(g, s) {
     // The round character with cat ears from the sample work.
     g.beginPath(); g.ellipse(s * 0.5, s * 0.56, s * 0.34, s * 0.3, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.moveTo(s * 0.2, s * 0.44); g.lineTo(s * 0.17, s * 0.12); g.lineTo(s * 0.42, s * 0.3); g.fill();
-    g.beginPath(); g.moveTo(s * 0.8, s * 0.44); g.lineTo(s * 0.83, s * 0.12); g.lineTo(s * 0.58, s * 0.3); g.fill();
+    soft(g, s, [[0.2, 0.44], [0.18, 0.15], [0.41, 0.31]], 0.07);
+    soft(g, s, [[0.8, 0.44], [0.82, 0.15], [0.59, 0.31]], 0.07);
     cut(g, () => {
       g.beginPath(); g.arc(s * 0.38, s * 0.52, s * 0.045, 0, Math.PI * 2); g.arc(s * 0.62, s * 0.52, s * 0.045, 0, Math.PI * 2); g.fill();
       g.lineWidth = s * 0.035; g.lineCap = 'round';
@@ -174,6 +201,8 @@ function build() {
   canvas.height = H * DPR;
   phone = W < 760;
   spacing = phone ? 4 : Math.max(5, Math.round(Math.min(W * 0.7, 760) / 130));
+  size = Math.max(2, spacing * 0.72);
+  stamps = { false: dotStamp(INK, size, DPR), true: dotStamp(ACCENT, size, DPR) };
   shapeCache.clear();
   const logo = targetsFor('logo');
   shapeCache.set('logo', logo);
@@ -240,7 +269,6 @@ function tick(now) {
   const t = (now - startTime) / 1000;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const size = Math.max(2, spacing * 0.72);
   const R = phone ? 70 : 110;
   for (const d of dots) {
     if (t < d.wake) continue;
@@ -265,14 +293,10 @@ function tick(now) {
     d.x += d.vx;
     d.y += d.vy;
   }
-  // Draw ink pixels first, then the few orange ones, so the colour changes only once a frame.
-  for (const hot of [false, true]) {
-    ctx.fillStyle = hot ? ACCENT : INK;
-    for (const d of dots) {
-      if (d.hot !== hot || t < d.wake) continue;
-      ctx.globalAlpha = d.alpha;
-      ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
-    }
+  for (const d of dots) {
+    if (t < d.wake) continue;
+    ctx.globalAlpha = d.alpha;
+    ctx.drawImage(stamps[d.hot], d.x - size / 2, d.y - size / 2, size, size);
   }
   ctx.globalAlpha = 1;
   if (!document.body.classList.contains('ready') && t > 2.2) document.body.classList.add('ready');

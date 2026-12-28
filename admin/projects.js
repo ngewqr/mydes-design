@@ -2,10 +2,9 @@
 // /admin/auth.js; every change is checked in the database (supabase/studio.sql).
 import { CONFIG } from '/js/config.js';
 import { HEADERS, requireSession, rpc, signOut, toast, token } from '/admin/auth.js';
+import { SERVICES as CATEGORIES } from '/shared/content.js';
 
 await requireSession();
-// Suggestions for the Category field (the same as the services on the studio site).
-const CATEGORIES = ['Packaging', 'Branding', 'Design', 'Styling', 'Characters'];
 const $ = (id) => document.getElementById(id);
 let projects = [];
 let editing = null; // the project being edited (a copy)

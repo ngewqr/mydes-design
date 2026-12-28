@@ -5,13 +5,13 @@ export const STUDIO = {
   line: 'We shape brands people remember, from the first sketch to the box in their hands.',
   about:
     'MYDES is a digital branding studio. We design the things people pick up, keep and talk about: the box on the shelf, the mark on the door, the character on the cup. Small team, close collaboration, every detail drawn by hand before it goes digital.',
-  services: ['Packaging', 'Branding', 'Design', 'Styling', 'Characters'],
-  // Shown in concept C, one section per service.
+  // One section per service on the home page: [picture, name, headline, text].
   pitches: [
     ['packaging', 'Packaging', 'Packaging people keep.', 'Your box is the first handshake. We design packaging that wins the shelf, feels good in the hand, and stays on the desk long after the product is gone.'],
     ['branding', 'Branding', 'A brand with a voice.', 'Name, logo, colour and type, built as one system, so you look and sound like yourself everywhere: on the shopfront, the feed and the receipt.'],
     ['design', 'Design', 'Every detail, considered.', 'Menus, campaigns, websites and signage, crafted to the last letter and pixel. Clear enough to read in a second, good enough to look at twice.'],
     ['styling', 'Styling', 'Scenes that sell the story.', 'Art direction and set styling for shoots, launches and windows. The light, the props, the mood: everything that makes people stop scrolling.'],
+    ['interiors', 'Interiors', 'Rooms that feel like you.', 'Interior styling, not construction. We choose and arrange the furniture, colours, art, textiles, lighting and plants, so your room feels calm, warm and completely yours. Homes first, cafés and shops too. No walls moved, no builders.'],
     ['characters', 'Characters', 'Characters with a heartbeat.', 'Mascots with real personality, ready for cups, stickers, screens and merch, with a set of moods for every season.']
   ],
   workTitle: 'Work we are proud of',
@@ -39,3 +39,6 @@ export const PROJECTS = [
     bg: '#D9E4F0', a: '#C0392B', b: '#1B1A17',
     text: 'A light, upward identity for an independent children\'s publisher, from the spine logo to the shop window.' }
 ];
+
+// The service names, for the admin's Category suggestions and anywhere else that lists them.
+export const SERVICES = STUDIO.pitches.map(([, name]) => name);

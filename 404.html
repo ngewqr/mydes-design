@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Page not found · MYDES</title>
-<meta name="description" content="MYDES is a digital branding studio for packaging, branding, design, styling and characters.">
+<meta name="description" content="MYDES is a digital branding studio for packaging, branding, design, styling, interior styling and characters.">
 <meta property="og:site_name" content="MYDES">
 <meta property="og:title" content="MYDES · Digital Branding Studio">
 <meta property="og:image" content="https://bymydes.com/assets/og-mydes.png">
@@ -74,7 +74,8 @@ button { font: inherit; color: inherit; }
     <a href="/#contact">Get in touch</a>
   </div>
 </main>
-<script>
+<script type="module">
+import { dotStamp } from '/shared/dot.js';
 // "404" drawn in pixels, like the studio home: dots spring to their places, run from the
 // cursor, and scatter when tapped.
 (() => {
@@ -83,7 +84,7 @@ button { font: inherit; color: inherit; }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const INK = '#1A1916';
   const ACCENT = '#E0743A';
-  let W = 0, H = 0, dpr = 1, gap = 8, size = 6;
+  let W = 0, H = 0, dpr = 1, gap = 8, size = 6, stamps = {};
   let dots = [];
   const mouse = { x: -1e4, y: -1e4 };
   let looseUntil = 0; // after a tap, the pixels drift for a moment before coming home
@@ -115,6 +116,7 @@ button { font: inherit; color: inherit; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     gap = W < 600 ? 6 : 8;
     size = W < 600 ? gap - 1 : gap - 2;
+    stamps = { false: dotStamp(INK, size, dpr), true: dotStamp(ACCENT, size, dpr) };
     const pts = targets();
     const old = dots;
     dots = pts.map(([tx, ty], i) => {
@@ -159,8 +161,7 @@ button { font: inherit; color: inherit; }
         d.vx *= 0.84; d.vy *= 0.84;
         d.x += d.vx; d.y += d.vy;
       }
-      g.fillStyle = d.hot ? ACCENT : INK;
-      g.fillRect(d.x - size / 2, d.y - size / 2, size, size);
+      g.drawImage(stamps[d.hot], d.x - size / 2, d.y - size / 2, size, size);
     }
     if (!reduced) requestAnimationFrame(frame);
   }
