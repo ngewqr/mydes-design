@@ -3,6 +3,7 @@
 import { LOGO, tintedLogo } from './shared/logo.js';
 import { STUDIO } from './shared/content.js';
 import { cover } from './shared/art.js';
+import { dotStamp } from './shared/dot.js';
 import { listProjects, safeImage } from './shared/projects.js';
 
 const $ = (id) => document.getElementById(id);
@@ -68,6 +69,7 @@ listProjects().then(({ real, projects }) => {
 const canvas = $('field');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1, spacing = 6, phone = false;
+let size = 4, stamps = {}; // dot size and its ink and orange stamps, set in build()
 let logoCanvas = null;
 
 function sample(w, h, drawFn) {
@@ -134,18 +136,20 @@ const PICTURES = {
     g.stroke();
   },
   interiors(g, s) {
-    // A framed picture over a sofa, with a floor lamp beside it.
+    // A framed picture over a sofa, with a floor lamp beside it. Rounded, like real upholstery.
+    const box = (x, y, w, h, k) => { g.beginPath(); if (g.roundRect) g.roundRect(s * x, s * y, s * w, s * h, s * k); else g.rect(s * x, s * y, s * w, s * h); };
+    const r = (x, y, w, h, k = 0.04) => { box(x, y, w, h, k); g.fill(); };
     g.lineWidth = s * 0.045;
-    g.strokeRect(s * 0.3, s * 0.12, s * 0.32, s * 0.22);
-    g.fillRect(s * 0.14, s * 0.52, s * 0.62, s * 0.16); // seat back
-    g.fillRect(s * 0.08, s * 0.6, s * 0.12, s * 0.2); // arms
-    g.fillRect(s * 0.7, s * 0.6, s * 0.12, s * 0.2);
-    g.fillRect(s * 0.14, s * 0.7, s * 0.62, s * 0.1); // cushion
-    g.fillRect(s * 0.12, s * 0.8, s * 0.04, s * 0.06); // legs
-    g.fillRect(s * 0.74, s * 0.8, s * 0.04, s * 0.06);
-    g.beginPath(); g.moveTo(s * 0.84, s * 0.3); g.lineTo(s * 0.96, s * 0.3); g.lineTo(s * 0.93, s * 0.16); g.lineTo(s * 0.87, s * 0.16); g.closePath(); g.fill(); // shade
-    g.fillRect(s * 0.885, s * 0.3, s * 0.03, s * 0.54); // pole
-    g.fillRect(s * 0.85, s * 0.84, s * 0.1, s * 0.025); // base
+    box(0.3, 0.12, 0.32, 0.22, 0.03); g.stroke();
+    r(0.14, 0.5, 0.62, 0.2, 0.06); // back
+    r(0.07, 0.58, 0.14, 0.24, 0.06); // arms
+    r(0.69, 0.58, 0.14, 0.24, 0.06);
+    r(0.14, 0.7, 0.62, 0.12, 0.04); // seat
+    r(0.12, 0.82, 0.04, 0.05, 0.015); // legs
+    r(0.74, 0.82, 0.04, 0.05, 0.015);
+    g.beginPath(); g.moveTo(s * 0.84, s * 0.31); g.lineTo(s * 0.97, s * 0.31); g.quadraticCurveTo(s * 0.95, s * 0.15, s * 0.905, s * 0.15); g.quadraticCurveTo(s * 0.86, s * 0.15, s * 0.84, s * 0.31); g.fill(); // shade
+    r(0.89, 0.31, 0.03, 0.53, 0.015); // pole
+    r(0.85, 0.84, 0.11, 0.03, 0.015); // base
   },
   characters(g, s) {
     // The round character with cat ears from the sample work.
@@ -188,6 +192,8 @@ function build() {
   canvas.height = H * DPR;
   phone = W < 760;
   spacing = phone ? 4 : Math.max(5, Math.round(Math.min(W * 0.7, 760) / 130));
+  size = Math.max(2, spacing * 0.72);
+  stamps = { false: dotStamp(INK, size, DPR), true: dotStamp(ACCENT, size, DPR) };
   shapeCache.clear();
   const logo = targetsFor('logo');
   shapeCache.set('logo', logo);
@@ -254,7 +260,6 @@ function tick(now) {
   const t = (now - startTime) / 1000;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const size = Math.max(2, spacing * 0.72);
   const R = phone ? 70 : 110;
   for (const d of dots) {
     if (t < d.wake) continue;
@@ -279,14 +284,10 @@ function tick(now) {
     d.x += d.vx;
     d.y += d.vy;
   }
-  // Draw ink pixels first, then the few orange ones, so the colour changes only once a frame.
-  for (const hot of [false, true]) {
-    ctx.fillStyle = hot ? ACCENT : INK;
-    for (const d of dots) {
-      if (d.hot !== hot || t < d.wake) continue;
-      ctx.globalAlpha = d.alpha;
-      ctx.fillRect(d.x - size / 2, d.y - size / 2, size, size);
-    }
+  for (const d of dots) {
+    if (t < d.wake) continue;
+    ctx.globalAlpha = d.alpha;
+    ctx.drawImage(stamps[d.hot], d.x - size / 2, d.y - size / 2, size, size);
   }
   ctx.globalAlpha = 1;
   if (!document.body.classList.contains('ready') && t > 2.2) document.body.classList.add('ready');

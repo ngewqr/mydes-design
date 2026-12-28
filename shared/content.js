@@ -11,7 +11,7 @@ export const STUDIO = {
     ['branding', 'Branding', 'A brand with a voice.', 'Name, logo, colour and type, built as one system, so you look and sound like yourself everywhere: on the shopfront, the feed and the receipt.'],
     ['design', 'Design', 'Every detail, considered.', 'Menus, campaigns, websites and signage, crafted to the last letter and pixel. Clear enough to read in a second, good enough to look at twice.'],
     ['styling', 'Styling', 'Scenes that sell the story.', 'Art direction and set styling for shoots, launches and windows. The light, the props, the mood: everything that makes people stop scrolling.'],
-    ['interiors', 'Interiors', 'Rooms that feel like your brand.', 'Interior styling, not construction. We choose and arrange the furniture, colour, art, textiles, lighting and plants, so your home, café, shop or office looks finished and feels like you. No walls moved, no builders.'],
+    ['interiors', 'Interiors', 'Rooms that feel like you.', 'Interior styling, not construction. We choose and arrange the furniture, colours, art, textiles, lighting and plants, so your room feels calm, warm and completely yours. Homes first, cafés and shops too. No walls moved, no builders.'],
     ['characters', 'Characters', 'Characters with a heartbeat.', 'Mascots with real personality, ready for cups, stickers, screens and merch, with a set of moods for every season.']
   ],
   workTitle: 'Work we are proud of',
