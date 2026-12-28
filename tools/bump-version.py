@@ -30,6 +30,6 @@ for page in PAGES:
     path = ROOT / page
     html = path.read_text()
     html = re.sub(r'<script type="importmap">.*?</script>', lambda m: importmap(), html, count=1, flags=re.S)
-    html = re.sub(r'((?:src|href)="/?(?:(?:js|css|admin|shared)/[\w/-]+|app|style|project)\.(?:js|css))(?:\?v=\w+)?"', rf'\1?v={VERSION}"', html)
+    html = re.sub(r'((?:src|href)="/?(?:(?:(?:js|css|admin|shared)/[\w/-]+|app|style|project)\.(?:js|css)|favicon\.ico|assets/apple-touch-icon\.png))(?:\?v=\w+)?"', rf'\1?v={VERSION}"', html)
     path.write_text(html)
     print(f'{page}: v={VERSION}')
